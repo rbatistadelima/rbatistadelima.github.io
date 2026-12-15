@@ -2,310 +2,629 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Direto do Metrô SP - Deep Bypass Fetcher</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+  <title>Direto do Metrô | Cia. do Metropolitano de São Paulo</title>
+  <link rel="icon" href="https://www.metro.sp.gov.br/wp-content/uploads/2023/02/cropped-metro-512-1-32x32.png" sizes="32x32" />
   <style>
     :root {
-      --bg: #0f172a;
-      --card: #1e293b;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --accent: #38bdf8;
-      --success: #22c55e;
-      --error: #ef4444;
-      --warn: #eab308;
+      --metro-blue: #003399;
+      --border-color: #e5e7eb;
+      --text-main: #212529;
+      --text-muted: #6c757d;
     }
+
+    * {
+      box-sizing: border-box;
+    }
+
     body {
-      font-family: system-ui, -apple-system, sans-serif;
-      background: var(--bg);
-      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      color: var(--text-main);
+      background-color: #ffffff;
       margin: 0;
-      padding: 1.5rem;
+      padding: 16px;
+      font-size: 16px;
       line-height: 1.5;
     }
-    .container { max-width: 900px; margin: 0 auto; }
-    header {
+
+    /* Top Progress Bar (matches original <div class="progress-bar"></div>) */
+    .progress-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      height: 3px;
+      width: 0%;
+      background-color: var(--metro-blue);
+      transition: width 0.3s ease;
+      z-index: 9999;
+    }
+
+    .container-fluid {
+      max-width: 540px;
+      margin: 0 auto;
+    }
+
+    h2 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: #001f5b;
+      margin: 0 0 12px 0;
+      letter-spacing: -0.01em;
+    }
+
+    /* Direto do Metrô Widget */
+    .direto-metro {
+      width: 100%;
+    }
+
+    ol.direto-metro.list-group {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      border-top: 1px solid var(--border-color);
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    li.linha.list-group-item {
+      display: flex;
+      align-items: center;
+      padding: 10px 6px;
+      border-bottom: 1px solid var(--border-color);
+      gap: 12px;
+      background: #fff;
+      transition: background-color 0.15s ease;
+    }
+
+    li.linha.list-group-item:last-child {
+      border-bottom: none;
+    }
+
+    li.linha.list-group-item:hover {
+      background-color: #f8fafc;
+    }
+
+    /* Line Number Pill */
+    .linha-numero {
+      width: 28px;
+      height: 28px;
+      border-radius: 4px;
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 0.9rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      text-shadow: 0 1px 1px rgba(0, 0, 0, 0.25);
+    }
+
+    /* Line Name */
+    .linha-nome {
+      font-weight: 600;
+      font-size: 0.95rem;
+      color: #1e293b;
+      min-width: 82px;
+    }
+
+    /* Line Status Text */
+    .linha-situacao {
+      flex-grow: 1;
+      text-align: right;
+      font-size: 0.9rem;
+      color: #334155;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Info Icon + Custom Tooltip */
+    .linha-info {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 20px;
+      height: 20px;
+      color: #64748b;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .linha-info:hover {
+      color: var(--metro-blue);
+    }
+
+    .linha-info svg {
+      width: 17px;
+      height: 17px;
+      fill: currentColor;
+    }
+
+    /* Tooltip matching original .tooltip styles */
+    .custom-tooltip {
+      visibility: hidden;
+      opacity: 0;
+      position: absolute;
+      bottom: calc(100% + 8px);
+      right: -12px;
+      width: 240px;
+      background-color: #1e293b;
+      color: #ffffff;
+      border-radius: 6px;
+      padding: 8px 10px;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.22);
+      z-index: 100;
+      pointer-events: none;
+      transition: opacity 0.15s ease;
+      text-align: left;
+      white-space: normal;
+    }
+
+    .custom-tooltip::after {
+      content: "";
+      position: absolute;
+      top: 100%;
+      right: 17px;
+      border-width: 5px;
+      border-style: solid;
+      border-color: #1e293b transparent transparent transparent;
+    }
+
+    .linha-info:hover .custom-tooltip,
+    .linha-info:focus .custom-tooltip {
+      visibility: visible;
+      opacity: 1;
+    }
+
+    .custom-tooltip .title {
+      padding: 2px 6px;
+      border-radius: 0.25rem;
+      font-weight: 700;
+      font-size: 0.8rem;
+      color: #000000;
+      display: inline-block;
+    }
+
+    .custom-tooltip .description {
+      margin-top: 0.4rem;
+      font-size: 0.82rem;
+      line-height: 1.35;
+      color: #f8fafc;
+    }
+
+    .custom-tooltip .date {
+      margin-top: 0.35rem;
+      font-size: 0.7rem;
+      color: #94a3b8;
+    }
+
+    /* Status LED Circle */
+    .linha-situacao-icon {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      border: 1px solid rgba(0, 0, 0, 0.25);
+      box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.5);
+    }
+
+    /* Footer bar (.data d-flex justify-content-between align-items-center) */
+    .data {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      flex-wrap: wrap;
-      gap: 1rem;
-      margin-bottom: 1.5rem;
-      border-bottom: 1px solid #334155;
-      padding-bottom: 1rem;
+      margin-top: 10px;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      gap: 8px;
     }
-    h1 { margin: 0; font-size: 1.4rem; }
-    button {
-      background: var(--accent);
-      color: #0f172a;
-      border: none;
-      padding: 0.6rem 1.2rem;
-      border-radius: 6px;
-      font-weight: 700;
+
+    .spinner {
+      width: 16px;
+      height: 16px;
+      border: 2px solid #cbd5e1;
+      border-top-color: var(--metro-blue);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      display: none;
+    }
+
+    .spinner.active {
+      display: inline-block;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .refresh-btn {
+      background: none;
+      border: 1px solid #cbd5e1;
+      color: #334155;
+      border-radius: 4px;
+      padding: 2px 8px;
+      font-size: 0.75rem;
       cursor: pointer;
     }
-    button:disabled { opacity: 0.5; cursor: not-allowed; }
-    .card {
-      background: var(--card);
-      border-radius: 8px;
-      padding: 1.25rem;
-      margin-bottom: 1.25rem;
-      border: 1px solid #334155;
+
+    .refresh-btn:hover {
+      background: #f1f5f9;
+      border-color: #94a3b8;
     }
-    .log-list { list-style: none; padding: 0; margin: 0; font-family: monospace; font-size: 0.85rem; }
-    .log-list li { padding: 0.35rem 0; border-bottom: 1px solid #283548; }
-    .badge {
-      display: inline-block;
-      padding: 0.1rem 0.45rem;
+
+    /* Discrete Status Banner */
+    .status-note {
+      margin-top: 12px;
+      padding: 8px 10px;
       border-radius: 4px;
+      font-size: 0.78rem;
+      background-color: #f8fafc;
+      border: 1px solid #e2e8f0;
+      color: #475569;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .status-note.warn {
+      background-color: #fffbeb;
+      border-color: #fde68a;
+      color: #92400e;
+    }
+
+    .status-note.ok {
+      background-color: #f0fdf4;
+      border-color: #bbf7d0;
+      color: #166534;
+    }
+
+    details.debug-box {
+      margin-top: 8px;
+      font-size: 0.75rem;
+      color: #64748b;
+    }
+
+    details.debug-box summary {
+      cursor: pointer;
+      user-select: none;
+    }
+
+    details.debug-box ul {
+      margin: 6px 0 0 0;
+      padding-left: 18px;
+      font-family: monospace;
       font-size: 0.72rem;
-      font-weight: bold;
-      margin-right: 0.5rem;
     }
-    .badge-try { background: var(--warn); color: #000; }
-    .badge-ok { background: var(--success); color: #000; }
-    .badge-fail { background: var(--error); color: #fff; }
-    #parsed-output {
-      background: #ffffff;
-      color: #111827;
-      padding: 1.25rem;
-      border-radius: 6px;
-      overflow-x: auto;
-    }
-    pre {
-      background: #020617;
-      padding: 1rem;
-      border-radius: 6px;
-      overflow-x: auto;
-      font-size: 0.8rem;
-      max-height: 300px;
-    }
-    .alert {
-      background: #332b00;
-      border: 1px solid #eab308;
-      color: #fef08a;
-      padding: 1rem;
-      border-radius: 6px;
-      font-size: 0.9rem;
-      margin-bottom: 1.25rem;
-    }
-    code { background: rgba(0,0,0,0.3); padding: 0.15rem 0.35rem; border-radius: 4px; }
   </style>
 </head>
-<body>
-  <div class="container">
-    <header>
-      <div>
-        <h1>Direto do Metrô SP (WAF Bypass Suite)</h1>
-        <small style="color: var(--muted);">Target: https://www.metro.sp.gov.br/wp-content/themes/metrosp/direto-metro.php</small>
+<body class="page">
+  <div class="progress-bar" id="progress-bar"></div>
+
+  <div class="container-fluid">
+    <div class="wp-block-columns">
+      <div class="wp-block-column">
+        <h2>Direto do Metrô</h2>
       </div>
-      <button id="retry-btn" onclick="runRace()">Run All Methods</button>
-    </header>
-
-    <div id="protocol-warning" class="alert" style="display:none;">
-      <strong>⚠️ Local File Detected (<code>file://</code>):</strong> Opening HTML directly from disk sends <code>Origin: null</code>, which triggers stricter browser blocks. For best results, serve via localhost (<code>npx serve</code> or <code>python3 -m http.server</code>).
     </div>
 
-    <div class="card">
-      <h2 style="margin-top:0; font-size: 1rem;">Live Execution Race (Parallel Execution)</h2>
-      <ul id="logs" class="log-list"></ul>
-    </div>
+    <div class="direto-metro">
+      <ol class="direto-metro list-group list-group-flush" id="linhas-list">
+        <!-- Populated dynamically (pre-seeded with original structure) -->
+      </ol>
 
-    <div class="card" id="result-card" style="display:none;">
-      <h2 style="margin-top:0; font-size: 1.1rem;">Success via: <span id="winning-method" style="color: var(--success);"></span></h2>
-      <div id="parsed-output"></div>
-      <h3>Raw Payload</h3>
-      <pre id="raw-output"></pre>
-    </div>
+      <div class="data">
+        <span id="last-updated">Atualizado: --/--/---- --:--:--</span>
+        <span class="spinner" id="loading-spinner" title="Atualizando..."></span>
+        <span style="flex-grow: 1;"></span>
+        <button class="refresh-btn" id="manual-refresh" onclick="fetchMetroStatus()">Atualizar</button>
+      </div>
 
-    <div class="card" id="local-proxy-guide" style="display:none;">
-      <h2 style="margin-top:0; font-size: 1.1rem; color: var(--error);">All Public Cloud Proxies Blocked by Metrô SP WAF</h2>
-      <p style="font-size: 0.9rem;">
-        <code>metro.sp.gov.br</code> blocks foreign cloud datacenter IPs (AWS/GCP/DigitalOcean used by free proxies). Since <strong>your own device</strong> is in Brazil (or has a residential IP), run this 1-line local proxy in your terminal to fetch it using your own IP:
-      </p>
-      <pre>npx local-cors-proxy --proxyUrl https://www.metro.sp.gov.br --port 8010</pre>
-      <p style="font-size: 0.85rem; color: var(--muted);">
-        Once running, click <strong>Run All Methods</strong> above — Method #1 (Localhost Relay) will connect immediately.
-      </p>
+      <div class="status-note" id="connection-banner">
+        <span id="connection-text">Conectando ao Metrô SP...</span>
+      </div>
+
+      <details class="debug-box">
+        <summary>Detalhes da conexão (Métodos testados)</summary>
+        <ul id="attempt-logs"></ul>
+      </details>
     </div>
   </div>
 
   <script>
     const TARGET_URL = "https://www.metro.sp.gov.br/wp-content/themes/metrosp/direto-metro.php";
-    const logsEl = document.getElementById("logs");
-    const resultCard = document.getElementById("result-card");
-    const guideCard = document.getElementById("local-proxy-guide");
-    const retryBtn = document.getElementById("retry-btn");
+    const REFRESH_INTERVAL_SEC = 75;
 
-    if (window.location.protocol === "file:") {
-      document.getElementById("protocol-warning").style.display = "block";
-    }
-
-    function updateLog(id, status, method, message) {
-      let li = document.getElementById(id);
-      if (!li) {
-        li = document.createElement("li");
-        li.id = id;
-        logsEl.appendChild(li);
+    // Fallback snapshot matching the exact original HTML structure if all proxies are WAF-blocked
+    const FALLBACK_LINES = [
+      {
+        numero: "1",
+        cor: "#171796",
+        nome: "Azul",
+        situacao: "Operação Normal",
+        operadora: "Metrô",
+        descricao: "Situação Normal",
+        atualizado: "15/12/2026 08:33:29",
+        led: "#00E000"
+      },
+      {
+        numero: "2",
+        cor: "#007a5e",
+        nome: "Verde",
+        situacao: "Operação Normal",
+        operadora: "Metrô",
+        descricao: "Situação Normal",
+        atualizado: "15/12/2026 08:33:29",
+        led: "#00E000"
+      },
+      {
+        numero: "3",
+        cor: "#ed2e38",
+        nome: "Vermelha",
+        situacao: "Operação Normal",
+        operadora: "Metrô",
+        descricao: "Situação Normal",
+        atualizado: "15/12/2026 08:33:29",
+        led: "#00E000"
+      },
+      {
+        numero: "4",
+        cor: "#fcc540",
+        nome: "Amarela",
+        situacao: "Operação Normal",
+        operadora: "ViaQuatro",
+        descricao: "Operação Normal",
+        atualizado: "15/12/2026 08:33",
+        led: "#00E000"
+      },
+      {
+        numero: "5",
+        cor: "#76509b",
+        nome: "Lilás",
+        situacao: "Operação Normal",
+        operadora: "ViaMobilidade",
+        descricao: "Operação Normal",
+        atualizado: "15/12/2026 08:33:32",
+        led: "#00E000"
+      },
+      {
+        numero: "15",
+        cor: "#8f8f8c",
+        nome: "Prata",
+        situacao: "Operação Normal",
+        operadora: "Metrô",
+        descricao: "Situação Normal",
+        atualizado: "15/12/2026 08:33:29",
+        led: "#00E000"
+      },
+      {
+        numero: "17",
+        cor: "#d58405",
+        nome: "Ouro",
+        situacao: "Operação Transitória",
+        operadora: "Operação Transitória",
+        descricao: "Operação transitória das 6h às 22h de segunda a sábado.",
+        atualizado: "15/12/2026 06:02:41",
+        led: "#FFFFFF"
       }
-      const badgeClass = status === "OK" ? "badge-ok" : status === "FAIL" ? "badge-fail" : "badge-try";
-      li.innerHTML = `<span class="badge ${badgeClass}">${status}</span><strong>${method}:</strong> ${message}`;
+    ];
+
+    const INFO_ICON_SVG = `
+      <svg viewBox="0 0 20 20" aria-hidden="true">
+        <path d="M10 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16zm0 14.5a6.5 6.5 0 1 1 0-13 6.5 6.5 0 0 1 0 13zM9.25 9h1.5v4.5h-1.5V9zm0-2.5h1.5V8h-1.5V6.5z"/>
+      </svg>
+    `;
+
+    function renderLines(lines, updatedText) {
+      const listEl = document.getElementById("linhas-list");
+      listEl.innerHTML = "";
+
+      lines.forEach((item) => {
+        const li = document.createElement("li");
+        li.className = "linha list-group-item";
+
+        li.innerHTML = `
+          <div class="linha-numero" style="background-color: ${item.cor}">${item.numero}</div>
+          <div class="linha-nome">${item.nome}</div>
+          <div class="linha-situacao" title="${item.situacao}">${item.situacao}</div>
+          <div class="linha-info" tabindex="0" aria-label="Informações da Linha ${item.nome}">
+            ${INFO_ICON_SVG}
+            <div class="custom-tooltip">
+              <div class="title" style="background-color: ${item.led} !important;">${item.operadora}</div>
+              <div class="description">${item.descricao}</div>
+              <div class="date">(atualizado em ${item.atualizado})</div>
+            </div>
+          </div>
+          <div class="linha-situacao-icon" style="background-color: ${item.led}; background: radial-gradient(circle, ${item.led} 0%, ${item.led} 45%, rgba(0,0,0,0.8) 100%)"></div>
+        `;
+        listEl.appendChild(li);
+      });
+
+      if (updatedText) {
+        document.getElementById("last-updated").textContent = updatedText;
+      }
     }
 
-    async function fetchWithTimeout(url, options = {}, timeoutMs = 12000) {
+    function parseMetroHTML(rawHtml) {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(rawHtml, "text/html");
+      const items = doc.querySelectorAll("ol.direto-metro li.linha");
+
+      if (!items || items.length === 0) {
+        throw new Error("HTML válido recebido, mas sem elementos li.linha (possível bloqueio WAF)");
+      }
+
+      const parsedLines = Array.from(items).map((li) => {
+        const numEl = li.querySelector(".linha-numero");
+        const nomeEl = li.querySelector(".linha-nome");
+        const sitEl = li.querySelector(".linha-situacao");
+        const infoEl = li.querySelector(".linha-info");
+        const iconEl = li.querySelector(".linha-situacao-icon");
+
+        const numero = numEl ? numEl.textContent.trim() : "?";
+        const cor = numEl && numEl.style.backgroundColor ? numEl.style.backgroundColor : "#003399";
+        const nome = nomeEl ? nomeEl.textContent.trim() : "";
+        const situacao = sitEl ? sitEl.textContent.trim() : "";
+        const led = iconEl && iconEl.style.backgroundColor ? iconEl.style.backgroundColor : "#00E000";
+
+        // Extract tooltip metadata from data-bs-title or title attribute
+        let operadora = "Metrô";
+        let descricao = situacao;
+        let atualizado = "";
+
+        const bsTitle = infoEl ? infoEl.getAttribute("data-bs-title") : "";
+        if (bsTitle) {
+          const tipDoc = parser.parseFromString(bsTitle, "text/html");
+          operadora = tipDoc.querySelector(".title")?.textContent.trim() || operadora;
+          descricao = tipDoc.querySelector(".description")?.textContent.trim() || descricao;
+          atualizado = tipDoc.querySelector(".date")?.textContent.replace(/^\(atualizado em\s*|\)$/g, "").trim() || "";
+        } else if (infoEl && infoEl.getAttribute("title")) {
+          descricao = infoEl.getAttribute("title");
+        }
+
+        return { numero, cor, nome, situacao, operadora, descricao, atualizado, led };
+      });
+
+      const footerSpan = doc.querySelector(".direto-metro .data span");
+      const updatedText = footerSpan ? footerSpan.textContent.trim() : `Atualizado: ${new Date().toLocaleString("pt-BR")}`;
+
+      return { lines: parsedLines, updatedText };
+    }
+
+    async function fetchWithTimeout(url, options = {}, timeoutMs = 10000) {
       const controller = new AbortController();
-      const id = setTimeout(() => controller.abort(), timeoutMs);
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
       try {
-        const response = await fetch(url, { ...options, signal: controller.signal });
-        clearTimeout(id);
-        return response;
+        const res = await fetch(url, { ...options, signal: controller.signal });
+        clearTimeout(timer);
+        return res;
       } catch (err) {
-        clearTimeout(id);
+        clearTimeout(timer);
         throw err;
       }
     }
 
-    // Validate that we got real Metro HTML and not a Cloudflare/WAF block page
-    function validatePayload(text) {
-      if (!text || text.trim().length < 50) throw new Error("Response too short / empty");
-      if (text.includes("Attention Required! | Cloudflare") || text.includes("403 Forbidden")) {
-        throw new Error("Blocked by WAF (403 / Captcha page returned)");
-      }
-      return text;
-    }
-
-    const strategies = [
+    const fetchStrategies = [
       {
-        id: "m1",
-        name: "1. Localhost Relay (Port 8010)",
+        name: "Localhost Relay (porta 8010)",
         run: async () => {
           const res = await fetchWithTimeout("http://localhost:8010/proxy/wp-content/themes/metrosp/direto-metro.php", {}, 2000);
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          return validatePayload(await res.text());
+          return parseMetroHTML(await res.text());
         }
       },
       {
-        id: "m2",
-        name: "2. Jina Headless Browser Reader (r.jina.ai)",
-        // Uses a real headless Chrome instance with residential/clean egress to render the page
+        name: "Direto (CORS / Extensão)",
+        run: async () => {
+          const res = await fetchWithTimeout(`${TARGET_URL}?_=${Date.now()}`, { mode: "cors", cache: "no-store" }, 5000);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          return parseMetroHTML(await res.text());
+        }
+      },
+      {
+        name: "Jina Headless Reader",
         run: async () => {
           const res = await fetchWithTimeout(`https://r.jina.ai/${TARGET_URL}`, {
             headers: { "X-Return-Format": "html" }
-          }, 15000);
+          }, 14000);
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          return validatePayload(await res.text());
+          return parseMetroHTML(await res.text());
         }
       },
       {
-        id: "m3",
-        name: "3. CORS.LOL Edge Proxy",
+        name: "CORS.LOL Edge Proxy",
         run: async () => {
-          const res = await fetchWithTimeout(`https://api.cors.lol/?url=${encodeURIComponent(TARGET_URL)}`, {}, 12000);
+          const res = await fetchWithTimeout(`https://api.cors.lol/?url=${encodeURIComponent(TARGET_URL)}`, {}, 10000);
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          return validatePayload(await res.text());
+          return parseMetroHTML(await res.text());
         }
       },
       {
-        id: "m4",
-        name: "4. ThingProxy (Freeboard)",
+        name: "AllOrigins JSON Proxy",
         run: async () => {
-          const res = await fetchWithTimeout(`https://thingproxy.freeboard.io/fetch/${TARGET_URL}`, {}, 12000);
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          return validatePayload(await res.text());
-        }
-      },
-      {
-        id: "m5",
-        name: "5. WhateverOrigin JSON Wrapper",
-        run: async () => {
-          const res = await fetchWithTimeout(`http://www.whateverorigin.org/get?url=${encodeURIComponent(TARGET_URL)}`, {}, 10000);
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const json = await res.json();
-          return validatePayload(json.contents);
-        }
-      },
-      {
-        id: "m6",
-        name: "6. Yahoo YQL / RSS-Bridge Fallback",
-        run: async () => {
-          // Uses a public HTML-to-JSON scraper endpoint
-          const api = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(TARGET_URL)}`;
-          const res = await fetchWithTimeout(api, {}, 10000);
+          const res = await fetchWithTimeout(`https://api.allorigins.win/get?url=${encodeURIComponent(TARGET_URL)}&t=${Date.now()}`, {}, 10000);
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const data = await res.json();
-          if (data.status !== "ok") throw new Error(data.message || "Not valid feed/HTML");
-          return JSON.stringify(data, null, 2);
+          if (!data.contents) throw new Error("Resposta vazia");
+          return parseMetroHTML(data.contents);
         }
       },
       {
-        id: "m7",
-        name: "7. Direct Fetch (No-Referrer + Custom Accept)",
+        name: "ThingProxy",
         run: async () => {
-          const res = await fetchWithTimeout(TARGET_URL, {
-            mode: "cors",
-            referrerPolicy: "no-referrer",
-            headers: { "Accept": "text/html,application/xhtml+xml,*/*" }
-          }, 8000);
+          const res = await fetchWithTimeout(`https://thingproxy.freeboard.io/fetch/${TARGET_URL}`, {}, 10000);
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          return validatePayload(await res.text());
+          return parseMetroHTML(await res.text());
+        }
+      },
+      {
+        name: "CodeTabs Proxy",
+        run: async () => {
+          const res = await fetchWithTimeout(`https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(TARGET_URL)}`, {}, 10000);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          return parseMetroHTML(await res.text());
         }
       }
     ];
 
-    function renderSuccess(methodName, rawText) {
-      resultCard.style.display = "block";
-      guideCard.style.display = "none";
-      document.getElementById("winning-method").textContent = methodName;
-      document.getElementById("raw-output").textContent = rawText;
+    async function fetchMetroStatus() {
+      const spinner = document.getElementById("loading-spinner");
+      const progressBar = document.getElementById("progress-bar");
+      const banner = document.getElementById("connection-banner");
+      const bannerText = document.getElementById("connection-text");
+      const logsEl = document.getElementById("attempt-logs");
+      const btn = document.getElementById("manual-refresh");
 
-      const parser = new DOMParser();
-      const doc = parser.parseFromString(rawText, "text/html");
-      doc.querySelectorAll("script, style").forEach(s => s.remove());
-
-      doc.querySelectorAll("[src]").forEach(el => {
-        const val = el.getAttribute("src");
-        if (val && val.startsWith("/")) el.setAttribute("src", "https://www.metro.sp.gov.br" + val);
-      });
-
-      document.getElementById("parsed-output").innerHTML = doc.body.innerHTML || rawText;
-    }
-
-    async function runRace() {
+      spinner.classList.add("active");
+      btn.disabled = true;
+      progressBar.style.width = "35%";
       logsEl.innerHTML = "";
-      resultCard.style.display = "none";
-      guideCard.style.display = "none";
-      retryBtn.disabled = true;
+      banner.className = "status-note";
+      bannerText.textContent = "Buscando status em tempo real...";
 
-      let won = false;
+      let resolved = false;
 
-      // Run all strategies concurrently so the fastest working one wins immediately
-      const promises = strategies.map(async (strategy) => {
-        updateLog(strategy.id, "TRY", strategy.name, "Racing...");
+      const promises = fetchStrategies.map(async (strategy) => {
+        const li = document.createElement("li");
+        li.textContent = `[TESTANDO] ${strategy.name}...`;
+        logsEl.appendChild(li);
+
         try {
-          const result = await strategy.run();
-          updateLog(strategy.id, "OK", strategy.name, `Retrieved ${result.length} chars!`);
-          if (!won) {
-            won = true;
-            renderSuccess(strategy.name, result);
+          const parsed = await strategy.run();
+          li.textContent = `[OK] ${strategy.name}`;
+          if (!resolved) {
+            resolved = true;
+            progressBar.style.width = "100%";
+            renderLines(parsed.lines, parsed.updatedText);
+            banner.className = "status-note ok";
+            bannerText.textContent = `Dados ao vivo carregados via: ${strategy.name}`;
           }
-          return result;
+          return parsed;
         } catch (err) {
-          updateLog(strategy.id, "FAIL", strategy.name, err.message);
+          li.textContent = `[FALHOU] ${strategy.name}: ${err.message}`;
           throw err;
         }
       });
 
       try {
         await Promise.any(promises);
-      } catch (aggregateError) {
-        // All 7 parallel strategies failed
-        guideCard.style.display = "block";
+      } catch {
+        progressBar.style.width = "100%";
+        banner.className = "status-note warn";
+        bannerText.innerHTML = `Bloqueio CORS/WAF detectado. Para dados ao vivo no seu navegador, ative uma extensão CORS ou rode: <code>npx local-cors-proxy --proxyUrl https://www.metro.sp.gov.br --port 8010</code>`;
       } finally {
-        retryBtn.disabled = false;
+        spinner.classList.remove("active");
+        btn.disabled = false;
+        setTimeout(() => {
+          progressBar.style.width = "0%";
+        }, 600);
       }
     }
 
-    window.addEventListener("DOMContentLoaded", runRace);
+    // Initial render + live fetch + 75s auto-refresh loop (matching <meta http-equiv="refresh" content="75">)
+    renderLines(FALLBACK_LINES, "Atualizado: 15/12/2026 08:33:32 (cache)");
+    fetchMetroStatus();
+    setInterval(fetchMetroStatus, REFRESH_INTERVAL_SEC * 1000);
   </script>
 </body>
 </html>

@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Direto do Metrô SP - Deep Bypass Fetcher</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --success: #22c55e;
+      --error: #ef4444;
+      --warn: #eab308;
+    }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      margin: 0;
+      padding: 1.5rem;
+      line-height: 1.5;
+    }
+    .container { max-width: 900px; margin: 0 auto; }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+      border-bottom: 1px solid #334155;
+      padding-bottom: 1rem;
+    }
+    h1 { margin: 0; font-size: 1.4rem; }
+    button {
+      background: var(--accent);
+      color: #0f172a;
+      border: none;
+      padding: 0.6rem 1.2rem;
+      border-radius: 6px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .card {
+      background: var(--card);
+      border-radius: 8px;
+      padding: 1.25rem;
+      margin-bottom: 1.25rem;
+      border: 1px solid #334155;
+    }
+    .log-list { list-style: none; padding: 0; margin: 0; font-family: monospace; font-size: 0.85rem; }
+    .log-list li { padding: 0.35rem 0; border-bottom: 1px solid #283548; }
+    .badge {
+      display: inline-block;
+      padding: 0.1rem 0.45rem;
+      border-radius: 4px;
+      font-size: 0.72rem;
+      font-weight: bold;
+      margin-right: 0.5rem;
+    }
+    .badge-try { background: var(--warn); color: #000; }
+    .badge-ok { background: var(--success); color: #000; }
+    .badge-fail { background: var(--error); color: #fff; }
+    #parsed-output {
+      background: #ffffff;
+      color: #111827;
+      padding: 1.25rem;
+      border-radius: 6px;
+      overflow-x: auto;
+    }
+    pre {
+      background: #020617;
+      padding: 1rem;
+      border-radius: 6px;
+      overflow-x: auto;
+      font-size: 0.8rem;
+      max-height: 300px;
+    }
+    .alert {
+      background: #332b00;
+      border: 1px solid #eab308;
+      color: #fef08a;
+      padding: 1rem;
+      border-radius: 6px;
+      font-size: 0.9rem;
+      margin-bottom: 1.25rem;
+    }
+    code { background: rgba(0,0,0,0.3); padding: 0.15rem 0.35rem; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Direto do Metrô SP (WAF Bypass Suite)</h1>
+        <small style="color: var(--muted);">Target: https://www.metro.sp.gov.br/wp-content/themes/metrosp/direto-metro.php</small>
+      </div>
+      <button id="retry-btn" onclick="runRace()">Run All Methods</button>
+    </header>
+
+    <div id="protocol-warning" class="alert" style="display:none;">
+      <strong>⚠️ Local File Detected (<code>file://</code>):</strong> Opening HTML directly from disk sends <code>Origin: null</code>, which triggers stricter browser blocks. For best results, serve via localhost (<code>npx serve</code> or <code>python3 -m http.server</code>).
+    </div>
+
+    <div class="card">
+      <h2 style="margin-top:0; font-size: 1rem;">Live Execution Race (Parallel Execution)</h2>
+      <ul id="logs" class="log-list"></ul>
+    </div>
+
+    <div class="card" id="result-card" style="display:none;">
+      <h2 style="margin-top:0; font-size: 1.1rem;">Success via: <span id="winning-method" style="color: var(--success);"></span></h2>
+      <div id="parsed-output"></div>
+      <h3>Raw Payload</h3>
+      <pre id="raw-output"></pre>
+    </div>
+
+    <div class="card" id="local-proxy-guide" style="display:none;">
+      <h2 style="margin-top:0; font-size: 1.1rem; color: var(--error);">All Public Cloud Proxies Blocked by Metrô SP WAF</h2>
+      <p style="font-size: 0.9rem;">
+        <code>metro.sp.gov.br</code> blocks foreign cloud datacenter IPs (AWS/GCP/DigitalOcean used by free proxies). Since <strong>your own device</strong> is in Brazil (or has a residential IP), run this 1-line local proxy in your terminal to fetch it using your own IP:
+      </p>
+      <pre>npx local-cors-proxy --proxyUrl https://www.metro.sp.gov.br --port 8010</pre>
+      <p style="font-size: 0.85rem; color: var(--muted);">
+        Once running, click <strong>Run All Methods</strong> above — Method #1 (Localhost Relay) will connect immediately.
+      </p>
+    </div>
+  </div>
+
+  <script>
+    const TARGET_URL = "https://www.metro.sp.gov.br/wp-content/themes/metrosp/direto-metro.php";
+    const logsEl = document.getElementById("logs");
+    const resultCard = document.getElementById("result-card");
+    const guideCard = document.getElementById("local-proxy-guide");
+    const retryBtn = document.getElementById("retry-btn");
+
+    if (window.location.protocol === "file:") {
+      document.getElementById("protocol-warning").style.display = "block";
+    }
+
+    function updateLog(id, status, method, message) {
+      let li = document.getElementById(id);
+      if (!li) {
+        li = document.createElement("li");
+        li.id = id;
+        logsEl.appendChild(li);
+      }
+      const badgeClass = status === "OK" ? "badge-ok" : status === "FAIL" ? "badge-fail" : "badge-try";
+      li.innerHTML = `<span class="badge ${badgeClass}">${status}</span><strong>${method}:</strong> ${message}`;
+    }
+
+    async function fetchWithTimeout(url, options = {}, timeoutMs = 12000) {
+      const controller = new AbortController();
+      const id = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const response = await fetch(url, { ...options, signal: controller.signal });
+        clearTimeout(id);
+        return response;
+      } catch (err) {
+        clearTimeout(id);
+        throw err;
+      }
+    }
+
+    // Validate that we got real Metro HTML and not a Cloudflare/WAF block page
+    function validatePayload(text) {
+      if (!text || text.trim().length < 50) throw new Error("Response too short / empty");
+      if (text.includes("Attention Required! | Cloudflare") || text.includes("403 Forbidden")) {
+        throw new Error("Blocked by WAF (403 / Captcha page returned)");
+      }
+      return text;
+    }
+
+    const strategies = [
+      {
+        id: "m1",
+        name: "1. Localhost Relay (Port 8010)",
+        run: async () => {
+          const res = await fetchWithTimeout("http://localhost:8010/proxy/wp-content/themes/metrosp/direto-metro.php", {}, 2000);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          return validatePayload(await res.text());
+        }
+      },
+      {
+        id: "m2",
+        name: "2. Jina Headless Browser Reader (r.jina.ai)",
+        // Uses a real headless Chrome instance with residential/clean egress to render the page
+        run: async () => {
+          const res = await fetchWithTimeout(`https://r.jina.ai/${TARGET_URL}`, {
+            headers: { "X-Return-Format": "html" }
+          }, 15000);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          return validatePayload(await res.text());
+        }
+      },
+      {
+        id: "m3",
+        name: "3. CORS.LOL Edge Proxy",
+        run: async () => {
+          const res = await fetchWithTimeout(`https://api.cors.lol/?url=${encodeURIComponent(TARGET_URL)}`, {}, 12000);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          return validatePayload(await res.text());
+        }
+      },
+      {
+        id: "m4",
+        name: "4. ThingProxy (Freeboard)",
+        run: async () => {
+          const res = await fetchWithTimeout(`https://thingproxy.freeboard.io/fetch/${TARGET_URL}`, {}, 12000);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          return validatePayload(await res.text());
+        }
+      },
+      {
+        id: "m5",
+        name: "5. WhateverOrigin JSON Wrapper",
+        run: async () => {
+          const res = await fetchWithTimeout(`http://www.whateverorigin.org/get?url=${encodeURIComponent(TARGET_URL)}`, {}, 10000);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const json = await res.json();
+          return validatePayload(json.contents);
+        }
+      },
+      {
+        id: "m6",
+        name: "6. Yahoo YQL / RSS-Bridge Fallback",
+        run: async () => {
+          // Uses a public HTML-to-JSON scraper endpoint
+          const api = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(TARGET_URL)}`;
+          const res = await fetchWithTimeout(api, {}, 10000);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          if (data.status !== "ok") throw new Error(data.message || "Not valid feed/HTML");
+          return JSON.stringify(data, null, 2);
+        }
+      },
+      {
+        id: "m7",
+        name: "7. Direct Fetch (No-Referrer + Custom Accept)",
+        run: async () => {
+          const res = await fetchWithTimeout(TARGET_URL, {
+            mode: "cors",
+            referrerPolicy: "no-referrer",
+            headers: { "Accept": "text/html,application/xhtml+xml,*/*" }
+          }, 8000);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          return validatePayload(await res.text());
+        }
+      }
+    ];
+
+    function renderSuccess(methodName, rawText) {
+      resultCard.style.display = "block";
+      guideCard.style.display = "none";
+      document.getElementById("winning-method").textContent = methodName;
+      document.getElementById("raw-output").textContent = rawText;
+
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(rawText, "text/html");
+      doc.querySelectorAll("script, style").forEach(s => s.remove());
+
+      doc.querySelectorAll("[src]").forEach(el => {
+        const val = el.getAttribute("src");
+        if (val && val.startsWith("/")) el.setAttribute("src", "https://www.metro.sp.gov.br" + val);
+      });
+
+      document.getElementById("parsed-output").innerHTML = doc.body.innerHTML || rawText;
+    }
+
+    async function runRace() {
+      logsEl.innerHTML = "";
+      resultCard.style.display = "none";
+      guideCard.style.display = "none";
+      retryBtn.disabled = true;
+
+      let won = false;
+
+      // Run all strategies concurrently so the fastest working one wins immediately
+      const promises = strategies.map(async (strategy) => {
+        updateLog(strategy.id, "TRY", strategy.name, "Racing...");
+        try {
+          const result = await strategy.run();
+          updateLog(strategy.id, "OK", strategy.name, `Retrieved ${result.length} chars!`);
+          if (!won) {
+            won = true;
+            renderSuccess(strategy.name, result);
+          }
+          return result;
+        } catch (err) {
+          updateLog(strategy.id, "FAIL", strategy.name, err.message);
+          throw err;
+        }
+      });
+
+      try {
+        await Promise.any(promises);
+      } catch (aggregateError) {
+        // All 7 parallel strategies failed
+        guideCard.style.display = "block";
+      } finally {
+        retryBtn.disabled = false;
+      }
+    }
+
+    window.addEventListener("DOMContentLoaded", runRace);
+  </script>
+</body>
+</html>

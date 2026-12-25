@@ -1,0 +1,2238 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TriLingua</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800&subset=cyrillic,latin,latin-ext&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      font-family: 'Nunito', 'Noto Sans', 'Segoe UI', Roboto, sans-serif;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      font-family: 'Nunito', 'Noto Sans', 'Segoe UI', Roboto, sans-serif;
+      background: #14171a;
+      color: #e6edf3;
+      overflow: hidden;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+    }
+
+    header {
+      height: 48px;
+      flex-shrink: 0;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 10px;
+      padding: 0 14px;
+      white-space: nowrap;
+      overflow: hidden;
+      background: #181c20;
+      border-bottom: 1px solid #2a3138;
+      color: #e6edf3;
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    .header-brand {
+      grid-column: 2;
+      justify-self: center;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .header-actions {
+      grid-column: 3;
+      justify-self: end;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .cat-mascot {
+      width: 40px;
+      height: 40px;
+      flex-shrink: 0;
+      cursor: pointer;
+      border-radius: 50%;
+      outline: none;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+      transition: transform 0.14s ease, filter 0.14s ease;
+    }
+
+    .cat-mascot:focus,
+    .cat-mascot:focus-visible {
+      outline: none;
+      box-shadow: none;
+    }
+
+    .cat-mascot:hover {
+      transform: scale(1.07);
+      filter: drop-shadow(0 0 8px rgba(255, 190, 107, 0.35));
+    }
+
+    .cat-mascot:active {
+      transform: scale(0.95);
+    }
+
+    .cat-mouth {
+      transform-box: fill-box;
+      transform-origin: center top;
+      transform: scaleY(0.12);
+      transition: transform 0.08s ease;
+    }
+
+    .cat-mascot.talking .cat-mouth {
+      animation: catTalk 0.2s infinite alternate ease-in-out;
+    }
+
+    @keyframes catTalk {
+      0% { transform: scaleY(0.35); }
+      100% { transform: scaleY(4.4); }
+    }
+
+    .cat-hat {
+      opacity: 0;
+      transform-box: fill-box;
+      transform-origin: center bottom;
+      transform: translateY(-10px) scale(0.5);
+      pointer-events: none;
+      transition: opacity 0.16s ease, transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .cat-mascot.hat-pt .cat-hat-pt,
+    .cat-mascot.hat-en .cat-hat-en,
+    .cat-mascot.hat-ru .cat-hat-ru {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    .vocab-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #20262c;
+      color: #e6edf3;
+      border: 1px solid #323b44;
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .vocab-btn:hover {
+      background: #283038;
+      border-color: #4b5763;
+    }
+
+    .history-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: transparent;
+      border: 0;
+      border-bottom-width: 0;
+      color: #9aa7b4;
+      padding: 4px 6px;
+      border-radius: 6px;
+    }
+
+    .history-btn:hover {
+      background: transparent;
+      border: 0;
+      color: #e6edf3;
+    }
+
+    .icon-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 4px 7px;
+      border: 0;
+      border-bottom-width: 0;
+      background: transparent;
+      color: #9aa7b4;
+    }
+
+    .icon-btn:hover {
+      background: rgba(255, 255, 255, 0.08);
+      border: 0;
+      color: #e6edf3;
+    }
+
+    .mic-btn {
+      border: 0;
+      border-bottom-width: 0;
+      background: transparent;
+      color: #9aa7b4;
+    }
+
+    .mic-btn:hover {
+      background: rgba(255, 255, 255, 0.08);
+      border: 0;
+      color: #e6edf3;
+    }
+
+    .mic-btn.listening {
+      background: #ff4b4b;
+      border: 0;
+      color: #fff0f0;
+      animation: micPulse 1s infinite alternate ease-in-out;
+    }
+
+    @keyframes micPulse {
+      0% { transform: scale(1); }
+      100% { transform: scale(1.08); }
+    }
+
+    main {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      padding: 8px 10px;
+      gap: 8px;
+      overflow: hidden;
+    }
+
+    .row {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      border: 1px solid #2a3138;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #181c20;
+    }
+
+    .row-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 5px 12px;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      flex-shrink: 0;
+      border-bottom: 1px solid #242b32;
+      background: #1b2025;
+      color: #9aa7b4;
+    }
+
+    .row-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    button {
+      font-family: 'Nunito', 'Noto Sans', 'Segoe UI', Roboto, sans-serif;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      border: 2px solid #c7d8e4;
+      border-bottom-width: 3px;
+      background: #e9f4fc;
+      color: #4b4b4b;
+      border-radius: 10px;
+      padding: 3px 10px;
+      line-height: 1.3;
+      transition: transform 0.06s ease, background 0.12s ease;
+    }
+
+    button:hover {
+      background: #dcecf8;
+      border-color: #1cb0f6;
+      color: #1899d6;
+    }
+
+    button:active {
+      transform: translateY(2px);
+      border-bottom-width: 2px;
+    }
+
+    .row-body {
+      --phrase-font-size: clamp(19px, 3vw, 28px);
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      padding: 8px 14px 10px 14px;
+      color: #f0f4f8;
+      font-family: 'Nunito', 'Noto Sans', 'Segoe UI', Roboto, sans-serif;
+      font-size: var(--phrase-font-size);
+      line-height: 1.42;
+      font-weight: 700;
+      cursor: text;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .row[data-lang="ru"] .row-body {
+      padding-bottom: 10px;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .word-view,
+    .edit-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      align-content: flex-start;
+      align-items: center;
+      gap: 0;
+      color: #f0f4f8;
+      font-family: 'Nunito', 'Noto Sans', 'Segoe UI', Roboto, sans-serif;
+      font-size: var(--phrase-font-size);
+      line-height: 1.42;
+      font-weight: 700;
+      padding: 0 0 0 40px;
+      margin: 0;
+      overflow: hidden;
+      flex: 0 0 auto;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .edit-wrap {
+      position: absolute;
+      left: 14px;
+      right: 14px;
+      top: 8px;
+      display: flex;
+      width: auto;
+      flex: 0 0 auto;
+      min-height: 0;
+      gap: 0;
+      align-items: flex-start;
+      flex-wrap: nowrap;
+      padding: 0 0 0 40px;
+      margin: 0;
+      opacity: 0;
+      pointer-events: none;
+      visibility: hidden;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .row.editing .word-view {
+      opacity: 0;
+      pointer-events: none;
+      visibility: hidden;
+    }
+
+    .row.editing .edit-wrap {
+      opacity: 1;
+      pointer-events: auto;
+      visibility: visible;
+    }
+
+    .row[data-lang="ru"] .roman-line {
+      display: none;
+    }
+
+    .row[data-lang="ru"] .word-view {
+      order: 1;
+    }
+
+    .ru-live-cyr {
+      position: static;
+      order: 2;
+      display: block;
+      font-family: 'Nunito', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: var(--phrase-font-size);
+      line-height: 1.32;
+      color: #46a302;
+      font-weight: 700;
+      padding: 4px 0 0 40px;
+      margin: 0;
+      min-height: 1.32em;
+      white-space: normal;
+      word-break: break-word;
+      overflow: visible;
+      flex-shrink: 0;
+      pointer-events: none;
+    }
+
+    .row[data-lang="ru"].editing .edit-wrap {
+      order: 1;
+    }
+
+    .tts-inline {
+      position: absolute;
+      left: 14px;
+      top: 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 32px;
+      height: 32px;
+      padding: 0;
+      margin: 0;
+      border-radius: 50%;
+      background: #58cc02;
+      border: 2px solid #46a302;
+      border-bottom-width: 4px;
+      color: #eefbe3;
+      flex-shrink: 0;
+      z-index: 2;
+    }
+
+    .row[data-lang="en"] .tts-inline {
+      background: #1cb0f6;
+      border-color: #1899d6;
+      color: #eaf6ff;
+    }
+
+    .row[data-lang="ru"] .tts-inline {
+      background: #ff9600;
+      border-color: #e07d00;
+      color: #fff4e2;
+    }
+
+    .tts-inline:hover {
+      filter: brightness(1.05);
+      color: #ffffff;
+    }
+
+    .tts-inline.speaking {
+      background: #ff4b4b;
+      border-color: #d43232;
+      color: #fff0f0;
+    }
+
+    .row[data-lang="pt"] .tts-inline,
+    .row[data-lang="pt"] .tts-inline:hover,
+    .row[data-lang="pt"] .tts-inline:active,
+    .row[data-lang="pt"] .tts-inline.speaking {
+      background: #58cc02;
+      border-color: #46a302;
+      color: #eefbe3;
+      filter: none;
+    }
+
+    .word-token {
+      display: inline;
+      padding: 0;
+      margin: 0;
+      border-radius: 6px;
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      transition: background 0.1s ease, color 0.1s ease;
+    }
+
+    .word-token:hover {
+      background: rgba(28, 176, 246, 0.25);
+      color: #ffffff;
+    }
+
+    .word-token.active-word {
+      background: #58cc02;
+      color: #143600;
+    }
+
+    .row[data-lang="en"] .word-token.active-word {
+      background: #1cb0f6;
+      color: #062b3d;
+    }
+
+    .word-token.speaking-word {
+      background: rgba(88, 204, 2, 0.32);
+      color: #ffffff;
+    }
+
+    .row[data-lang="en"] .word-token.speaking-word {
+      background: rgba(28, 176, 246, 0.35);
+      color: #ffffff;
+    }
+
+    .row[data-lang="ru"] .word-token.speaking-word {
+      background: rgba(255, 150, 0, 0.35);
+      color: #ffffff;
+    }
+
+    textarea.lang-input {
+      appearance: none;
+      -webkit-appearance: none;
+      flex: 1;
+      min-width: 0;
+      width: 100%;
+      min-height: calc(1em * 1.42);
+      border: 0;
+      outline: none;
+      resize: none;
+      background: transparent;
+      font-family: 'Nunito', 'Noto Sans', 'Segoe UI', Roboto, sans-serif;
+      font-size: var(--phrase-font-size);
+      line-height: 1.42;
+      font-weight: 700;
+      color: #f0f4f8;
+      padding: 0;
+      margin: 0;
+      caret-color: #58cc02;
+      overflow: hidden;
+    }
+
+    #def-bar {
+      height: 72px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 14px;
+      background: #181c20;
+      border-top: 1px solid #2a3138;
+      overflow: hidden;
+    }
+
+    .def-text {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .def-line {
+      font-size: 14px;
+      line-height: 1.3;
+      color: #e6edf3;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    #def-top {
+      color: #46a302;
+      font-weight: 800;
+    }
+
+    #bookmark-btn {
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 36px;
+      height: 36px;
+      padding: 0;
+      background: transparent;
+      color: #46a302;
+      border: 0;
+      border-bottom-width: 0;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+
+    #bookmark-btn:disabled {
+      opacity: 0.4;
+      cursor: default;
+    }
+
+    #bookmark-btn.saved {
+      background: rgba(255, 150, 0, 0.16);
+      color: #ff9600;
+    }
+
+    .vocab-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.35);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+    }
+
+    .vocab-modal.open {
+      display: flex;
+    }
+
+    .vocab-card {
+      width: 100%;
+      max-width: 640px;
+      max-height: 82vh;
+      display: flex;
+      flex-direction: column;
+      background: #e5f4ff;
+      border: 2px solid #b4e2fa;
+      border-bottom-width: 5px;
+      border-radius: 20px;
+      overflow: hidden;
+    }
+
+    .vocab-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      background: #d7f3c2;
+      border-bottom: 2px solid #b8e898;
+      color: #46a302;
+      font-size: 16px;
+      font-weight: 800;
+    }
+
+    .vocab-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .vocab-empty {
+      text-align: center;
+      color: #6b7b85;
+      font-weight: 700;
+      padding: 32px 12px;
+    }
+
+    .vocab-item {
+      background: #f2f9ff;
+      border: 2px solid #c7ecff;
+      border-bottom-width: 4px;
+      border-radius: 14px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .vocab-item-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .vocab-word {
+      font-size: 17px;
+      font-weight: 800;
+      color: #1899d6;
+    }
+
+    .vocab-lang {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      background: #d7f3c2;
+      color: #46a302;
+      padding: 2px 7px;
+      border-radius: 8px;
+      margin-left: 6px;
+    }
+
+    .vocab-meta {
+      font-size: 13px;
+      color: #3c3c3c;
+      line-height: 1.4;
+    }
+
+    .vocab-meta strong {
+      color: #46a302;
+    }
+
+    .vocab-delete {
+      background: #ffe8e8;
+      color: #d94848;
+      border: 2px solid #f5bcbc;
+      border-bottom-width: 3px;
+      padding: 2px 8px;
+      font-size: 11px;
+    }
+
+    .status-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #58cc02;
+      margin-left: 6px;
+      vertical-align: middle;
+    }
+
+    .status-dot.loading {
+      background: #ff9600;
+    }
+
+    .status-dot.error {
+      background: #ff4b4b;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-brand">
+      <svg id="cat-mascot" class="cat-mascot" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" aria-label="Cute talking cat mascot">
+        <path d="M9 21 C8 10, 14 6, 21 13 Z" fill="#ffa94d" />
+        <path d="M11.5 19 C11.2 13, 14.5 10.5, 18.5 14.5 Z" fill="#ffd8a8" />
+        <path d="M39 21 C40 10, 34 6, 27 13 Z" fill="#ffa94d" />
+        <path d="M36.5 19 C36.8 13, 33.5 10.5, 29.5 14.5 Z" fill="#ffd8a8" />
+        <ellipse cx="24" cy="28" rx="16.5" ry="14.5" fill="#ffbe6b" />
+        <ellipse cx="14.5" cy="30.5" rx="3.3" ry="2.1" fill="#ff8fa3" opacity="0.7" />
+        <ellipse cx="33.5" cy="30.5" rx="3.3" ry="2.1" fill="#ff8fa3" opacity="0.7" />
+        <circle cx="18.2" cy="25.5" r="3.2" fill="#181c20" />
+        <circle cx="17.1" cy="24.3" r="1.2" fill="#ffffff" />
+        <circle cx="29.8" cy="25.5" r="3.2" fill="#181c20" />
+        <circle cx="28.7" cy="24.3" r="1.2" fill="#ffffff" />
+        <path d="M8 28.5 L12.5 29.5 M8.5 32 L12.8 31.8" stroke="#8a5200" stroke-width="1.3" stroke-linecap="round" opacity="0.65" />
+        <path d="M40 28.5 L35.5 29.5 M39.5 32 L35.2 31.8" stroke="#8a5200" stroke-width="1.3" stroke-linecap="round" opacity="0.65" />
+        <ellipse cx="24" cy="29.5" rx="2.4" ry="1.7" fill="#ff6b8b" />
+        <path class="cat-mouth" d="M19 32.6 Q24 36.2 29 32.6 Z" fill="#e6192e" stroke="#ff8fa3" stroke-width="1.2" stroke-linejoin="round" />
+        <g class="cat-hat cat-hat-pt">
+          <path d="M15.5 14.5 Q16 7.5 24 7.5 Q32 7.5 32.5 14.5 Z" fill="#8d5524" stroke="#5c3413" stroke-width="0.9" />
+          <path d="M9.5 13.5 Q14 6.8 24 6.5 Q34 6.8 38.5 13.5 Q31 15.8 24 15.8 Q17 15.8 9.5 13.5 Z" fill="#a46630" stroke="#5c3413" stroke-width="0.9" />
+          <path d="M11.2 13.5 Q24 15.2 36.8 13.5" fill="none" stroke="#ffdf00" stroke-width="1.1" stroke-linecap="round" />
+          <circle cx="17.5" cy="11.2" r="1.2" fill="#009c3b" stroke="#ffdf00" stroke-width="0.5" />
+          <polygon points="24,8.2 24.8,10.2 26.9,10.2 25.2,11.4 25.8,13.4 24,12.2 22.2,13.4 22.8,11.4 21.1,10.2 23.2,10.2" fill="#ffdf00" />
+          <circle cx="30.5" cy="11.2" r="1.2" fill="#009c3b" stroke="#ffdf00" stroke-width="0.5" />
+        </g>
+        <g class="cat-hat cat-hat-en">
+          <ellipse cx="24" cy="14.2" rx="12.5" ry="2.6" fill="#002868" stroke="#001840" stroke-width="0.8" />
+          <rect x="16.5" y="2.8" width="15" height="11.4" rx="1.6" fill="#ffffff" stroke="#001840" stroke-width="0.8" />
+          <rect x="19" y="2.8" width="2.2" height="11.4" fill="#bf0a30" />
+          <rect x="23" y="2.8" width="2.2" height="11.4" fill="#bf0a30" />
+          <rect x="27" y="2.8" width="2.2" height="11.4" fill="#bf0a30" />
+          <rect x="16.5" y="10.2" width="15" height="4" fill="#002868" />
+          <circle cx="19.5" cy="12.2" r="0.85" fill="#ffffff" />
+          <circle cx="24" cy="12.2" r="0.85" fill="#ffffff" />
+          <circle cx="28.5" cy="12.2" r="0.85" fill="#ffffff" />
+        </g>
+        <g class="cat-hat cat-hat-ru">
+          <path d="M12.5 15 Q13 5 24 5 Q35 5 35.5 15 Z" fill="#6b4423" stroke="#472c15" stroke-width="0.9" />
+          <rect x="9.8" y="11" width="5.2" height="10.5" rx="2.4" fill="#8b5a2b" stroke="#472c15" stroke-width="0.8" />
+          <rect x="33" y="11" width="5.2" height="10.5" rx="2.4" fill="#8b5a2b" stroke="#472c15" stroke-width="0.8" />
+          <path d="M12.5 10.5 Q24 8.5 35.5 10.5 Q36.2 15.5 33.5 16.5 Q24 15.2 14.5 16.5 Q11.8 15.5 12.5 10.5 Z" fill="#9c6b3b" stroke="#472c15" stroke-width="0.8" />
+          <polygon points="24,10.3 24.7,12.1 26.6,12.1 25.1,13.2 25.6,15 24,13.9 22.4,15 22.9,13.2 21.4,12.1 23.3,12.1" fill="#e6192e" />
+        </g>
+      </svg>
+      <strong>TriLingua</strong>
+    </div>
+    <div class="header-actions">
+      <button type="button" class="history-btn" id="open-history-btn" title="Phrase History" aria-label="Phrase History">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>
+      </button>
+      <button type="button" class="vocab-btn" id="open-vocab-btn" title="Saved Vocabulary">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+        <span id="vocab-count">0</span>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <section class="row" data-lang="pt">
+      <div class="row-header">
+        <span class="row-title">Brazilian Portuguese (pt-BR) <span id="active-pt"></span></span>
+        <div class="row-actions">
+          <button type="button" class="icon-btn mic-btn" data-mic="pt" title="Dictate Portuguese (speech-to-text)">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+          </button>
+          <button type="button" class="icon-btn" data-copy="pt" title="Copy Portuguese">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="row-body">
+        <div class="word-view" id="view-pt" data-lang="pt"></div>
+        <button type="button" class="tts-inline" data-speak="pt" id="speak-edit-pt" title="Speak Portuguese">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+        </button>
+        <div class="edit-wrap" id="edit-pt">
+          <textarea class="lang-input" rows="1" id="input-pt" data-lang="pt" placeholder="Digite em portugues..."></textarea>
+        </div>
+      </div>
+    </section>
+
+    <section class="row" data-lang="en">
+      <div class="row-header">
+        <span class="row-title">English (en-US) <span id="active-en"></span></span>
+        <div class="row-actions">
+          <button type="button" class="icon-btn mic-btn" data-mic="en" title="Dictate English (speech-to-text)">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+          </button>
+          <button type="button" class="icon-btn" data-copy="en" title="Copy English">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="row-body">
+        <div class="word-view" id="view-en" data-lang="en"></div>
+        <button type="button" class="tts-inline" data-speak="en" id="speak-edit-en" title="Speak English">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+        </button>
+        <div class="edit-wrap" id="edit-en">
+          <textarea class="lang-input" rows="1" id="input-en" data-lang="en" placeholder="Type in English..."></textarea>
+        </div>
+      </div>
+    </section>
+
+    <section class="row" data-lang="ru">
+      <div class="row-header">
+        <span class="row-title">Russian (ru-RU) <span id="active-ru"></span></span>
+        <div class="row-actions">
+          <button type="button" class="icon-btn mic-btn" data-mic="ru" title="Dictate Russian (speech-to-text)">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+          </button>
+          <button type="button" class="icon-btn" data-copy="ru" title="Copy Russian">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="row-body">
+        <div class="word-view" id="view-ru" data-lang="ru"></div>
+        <button type="button" class="tts-inline" data-speak="ru" id="speak-edit-ru" title="Speak Russian">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+        </button>
+        <div class="edit-wrap" id="edit-ru">
+          <textarea class="lang-input" rows="1" id="input-ru" data-lang="ru" placeholder="Введите текст на русском..."></textarea>
+        </div>
+        <div class="ru-live-cyr" id="ru-live-cyr"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer id="def-bar">
+    <div class="def-text">
+      <div class="def-line" id="def-top"></div>
+      <div class="def-line" id="def-bottom"></div>
+      <div class="def-line" id="def-extra"></div>
+    </div>
+    <button type="button" id="bookmark-btn" title="Save word to vocabulary" disabled>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+    </button>
+  </footer>
+
+  <div class="vocab-modal" id="vocab-modal" role="dialog" aria-label="Saved Vocabulary">
+    <div class="vocab-card">
+      <div class="vocab-header">
+        <span>Saved Vocabulary</span>
+        <button type="button" id="close-vocab-btn">Close</button>
+      </div>
+      <div class="vocab-list" id="vocab-list"></div>
+    </div>
+  </div>
+
+  <div class="vocab-modal" id="history-modal" role="dialog" aria-label="Phrase History">
+    <div class="vocab-card">
+      <div class="vocab-header">
+        <span>Phrase History</span>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button type="button" id="clear-history-btn">Clear</button>
+          <button type="button" id="close-history-btn">Close</button>
+        </div>
+      </div>
+      <div class="vocab-list" id="history-list"></div>
+    </div>
+  </div>
+
+  <script>
+    const $ = (sel) => document.querySelector(sel);
+    const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+
+    const ICON_SPEAKER = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>';
+    const ICON_STOP = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="none"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
+
+    const CAT_MEOW_SAMPLE_URLS = [
+      'https://cdn.pixabay.com/download/audio/2022/03/15/audio_5d7f89d2f5.mp3?filename=cat-meow-6226.mp3',
+      'https://assets.mixkit.co/active_storage/sfx/92/92-preview.mp3',
+      'https://www.soundjay.com/misc/sounds/cat-meow-1.mp3'
+    ];
+    let meowAudioCtx = null;
+    let meowAudioEls = [];
+    let meowWorkingUrl = null;
+    const meowDecodedBuffers = new Map();
+    const meowBlobUrls = new Map();
+    const meowFetchingUrls = new Set();
+    let meowSequenceTimer = null;
+    let activeTranslateController = null;
+    let activeDefController = null;
+    let blurExitTimer = null;
+    let lastModalTrigger = null;
+
+    function transliterateLatinToRu(str) {
+      if (!str) return '';
+      const map = [
+        ['shch', 'щ'], ['Shch', 'Щ'], ['SHCH', 'Щ'],
+        ['zh', 'ж'], ['Zh', 'Ж'], ['ZH', 'Ж'],
+        ['kh', 'х'], ['Kh', 'Х'], ['KH', 'Х'],
+        ['ts', 'ц'], ['Ts', 'Ц'], ['TS', 'Ц'],
+        ['ch', 'ч'], ['Ch', 'Ч'], ['CH', 'Ч'],
+        ['sh', 'ш'], ['Sh', 'Ш'], ['SH', 'Ш'],
+        ['yu', 'ю'], ['Yu', 'Ю'], ['YU', 'Ю'],
+        ['ya', 'я'], ['Ya', 'Я'], ['YA', 'Я'],
+        ['yo', 'ё'], ['Yo', 'Ё'], ['YO', 'Ё'],
+        ['ye', 'е'], ['Ye', 'Е'], ['YE', 'Е']
+      ];
+      let out = str;
+      for (const [lat, cyr] of map) {
+        out = out.split(lat).join(cyr);
+      }
+      out = out.replace(/([bvgdzklmnprstfhcжхцчшщ])y/gi, (m, c) => c + (m.slice(-1) === 'Y' ? 'Ы' : 'ы'));
+      const single = {
+        a: 'а', b: 'б', v: 'в', g: 'г', d: 'д', e: 'е', z: 'з', i: 'и', j: 'й', y: 'й',
+        k: 'к', l: 'л', m: 'м', n: 'н', o: 'о', p: 'п', r: 'р', s: 'с', t: 'т', u: 'у',
+        f: 'ф', h: 'х', c: 'ц', "'": 'ь', '"': 'ъ',
+        A: 'А', B: 'Б', V: 'В', G: 'Г', D: 'Д', E: 'Е', Z: 'З', I: 'И', J: 'Й', Y: 'Й',
+        K: 'К', L: 'Л', M: 'М', N: 'Н', O: 'О', P: 'П', R: 'Р', S: 'С', T: 'Т', U: 'У',
+        F: 'Ф', H: 'Х', C: 'Ц'
+      };
+      return out.split('').map((ch) => single[ch] || ch).join('');
+    }
+
+    function romanizeRu(str) {
+      if (!str) return '';
+      const map = {
+        а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'yo', ж: 'zh', з: 'z',
+        и: 'i', й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r',
+        с: 's', т: 't', у: 'u', ф: 'f', х: 'kh', ц: 'ts', ч: 'ch', ш: 'sh',
+        щ: 'shch', ъ: '', ы: 'y', ь: "'", э: 'e', ю: 'yu', я: 'ya',
+        А: 'A', Б: 'B', В: 'V', Г: 'G', Д: 'D', Е: 'E', Ё: 'Yo', Ж: 'Zh', З: 'Z',
+        И: 'I', Й: 'Y', К: 'K', Л: 'L', М: 'M', Н: 'N', О: 'O', П: 'P', Р: 'R',
+        С: 'S', Т: 'T', У: 'U', Ф: 'F', Х: 'Kh', Ц: 'Ts', Ч: 'Ch', Ш: 'Sh',
+        Щ: 'Shch', Ъ: '', Ы: 'Y', Ь: "'", Э: 'E', Ю: 'Yu', Я: 'Ya'
+      };
+      return str.split('').map((ch) => (ch in map ? map[ch] : ch)).join('');
+    }
+
+    // Latin-typed Russian is converted; anything containing Cyrillic is left alone.
+    function toRussianScript(text) {
+      return /[\u0400-\u04FF]/.test(text) ? text : transliterateLatinToRu(text);
+    }
+
+    function cleanWord(lang, word) {
+      const trailing = lang === 'ru' && /[a-z]/i.test(word || '') ? /[^\p{L}\p{N}']+$/u : /[^\p{L}\p{N}]+$/u;
+      return (word || '').replace(/^[^\p{L}\p{N}]+/u, '').replace(trailing, '');
+    }
+
+    const LANGS = ['pt', 'en', 'ru'];
+    const LANG_NAMES = { pt: 'Portuguese', en: 'English', ru: 'Russian' };
+    const TTS_LOCALE = { pt: 'pt-BR', en: 'en-US', ru: 'ru-RU' };
+    const MYMEMORY_PAIR = { pt: 'pt-BR', en: 'en-US', ru: 'ru-RU' };
+
+    const state = {
+      texts: {
+        pt: 'Eu quero ver o mundo.',
+        en: 'I want to see the world.',
+        ru: 'Я хочу увидеть мир.'
+      },
+      editingLang: null,
+      lastSourceLang: 'en',
+      romanRu: "Ya khochu uvidet' mir.",
+      ruTranslitFromLatin: true,
+      alignments: [],
+      highlightedWord: null,
+      speakingLang: null,
+      listeningLang: null,
+      requestSeq: 0
+    };
+
+    let currentDefData = null;
+    const VOCAB_STORAGE_KEY = 'trilingua_vocab_v1';
+    const HISTORY_STORAGE_KEY = 'trilingua_history_v1';
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function loadHistory() {
+      try {
+        const raw = localStorage.getItem(HISTORY_STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveHistory(list) {
+      try {
+        localStorage.setItem(HISTORY_STORAGE_KEY, JSON.stringify(list.slice(0, 50)));
+      } catch {
+        // Ignore storage quota errors
+      }
+    }
+
+    function normalizeHistoryKey(str) {
+      return (str || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    }
+
+    function addPhraseToHistory(texts, sourceLang) {
+      const pt = (texts.pt || '').trim();
+      const en = (texts.en || '').trim();
+      const ru = (texts.ru || '').trim();
+      if (!pt && !en && !ru) return;
+      const ptKey = normalizeHistoryKey(pt);
+      const enKey = normalizeHistoryKey(en);
+      const ruKey = normalizeHistoryKey(ru);
+      const list = loadHistory().filter(
+        (item) => !(
+          normalizeHistoryKey(item.pt) === ptKey &&
+          normalizeHistoryKey(item.en) === enKey &&
+          normalizeHistoryKey(item.ru) === ruKey
+        )
+      );
+      const last = list[0];
+      if (last && last.sourceLang === sourceLang && Date.now() - last.savedAt < 8000) {
+        const before = normalizeHistoryKey(last[sourceLang]);
+        const now = normalizeHistoryKey(texts[sourceLang]);
+        if (before && (now.startsWith(before) || before.startsWith(now))) list.shift();
+      }
+      list.unshift({ pt, en, ru, sourceLang, savedAt: Date.now() });
+      saveHistory(list);
+    }
+
+    function clearBlurExitTimer() {
+      if (blurExitTimer) {
+        clearTimeout(blurExitTimer);
+        blurExitTimer = null;
+      }
+    }
+
+    function openModal(selector, triggerEl) {
+      clearBlurExitTimer();
+      lastModalTrigger = triggerEl || document.activeElement;
+      const modal = $(selector);
+      if (!modal) return;
+      modal.classList.add('open');
+      const focusTarget = modal.querySelector('button:not([disabled]), [tabindex]:not([tabindex="-1"])');
+      focusTarget?.focus();
+    }
+
+    function closeModal(selector) {
+      const modal = $(selector);
+      if (!modal) return;
+      modal.classList.remove('open');
+      if (lastModalTrigger && typeof lastModalTrigger.focus === 'function') {
+        lastModalTrigger.focus();
+      }
+      lastModalTrigger = null;
+    }
+
+    function renderHistoryList() {
+      const listEl = $('#history-list');
+      if (!listEl) return;
+      const list = loadHistory();
+      listEl.innerHTML = '';
+      if (!list.length) {
+        listEl.innerHTML = '<div class="vocab-empty">No phrase history yet. Translate something to save it here.</div>';
+        return;
+      }
+      list.forEach((item, idx) => {
+        const card = document.createElement('div');
+        card.className = 'vocab-item';
+        card.style.cursor = 'pointer';
+
+        const top = document.createElement('div');
+        top.className = 'vocab-item-top';
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'vocab-delete';
+        delBtn.textContent = 'Remove';
+        delBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const next = loadHistory();
+          next.splice(idx, 1);
+          saveHistory(next);
+          renderHistoryList();
+        });
+
+        top.appendChild(delBtn);
+        card.appendChild(top);
+
+        if (item.pt) {
+          const ptEl = document.createElement('div');
+          ptEl.className = 'vocab-meta';
+          ptEl.innerHTML = `<strong>PT:</strong> ${escapeHtml(item.pt)}`;
+          card.appendChild(ptEl);
+        }
+        if (item.en) {
+          const enEl = document.createElement('div');
+          enEl.className = 'vocab-meta';
+          enEl.innerHTML = `<strong>EN:</strong> ${escapeHtml(item.en)}`;
+          card.appendChild(enEl);
+        }
+        if (item.ru) {
+          const ruEl = document.createElement('div');
+          ruEl.className = 'vocab-meta';
+          ruEl.innerHTML = `<strong>RU:</strong> ${escapeHtml(item.ru)}`;
+          card.appendChild(ruEl);
+        }
+
+        card.addEventListener('click', () => {
+          stopSpeaking();
+          stopListening(true);
+          cancelTranslation();
+          state.editingLang = null;
+          $$('.row').forEach((row) => row.classList.remove('editing'));
+          state.texts.pt = item.pt || '';
+          state.texts.en = item.en || '';
+          state.texts.ru = item.ru || '';
+          state.romanRu = romanizeRu(state.texts.ru);
+          state.highlightedWord = null;
+          $$('.word-token.active-word').forEach((el) => el.classList.remove('active-word'));
+          setDefBarDefault();
+          buildFallbackAlignments();
+          renderAllViews();
+          closeModal('#history-modal');
+        });
+
+        listEl.appendChild(card);
+      });
+    }
+
+    function setCatTalking(talking, lang = null) {
+      const cat = $('#cat-mascot');
+      if (!cat) return;
+      cat.classList.toggle('talking', Boolean(talking));
+      cat.classList.remove('hat-pt', 'hat-en', 'hat-ru');
+      if (talking && lang && (lang === 'pt' || lang === 'en' || lang === 'ru')) {
+        cat.classList.add(`hat-${lang}`);
+      }
+    }
+
+    function loadVocab() {
+      try {
+        const raw = localStorage.getItem(VOCAB_STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed.filter((item) => item && typeof item.word === 'string') : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveVocab(list) {
+      try {
+        localStorage.setItem(VOCAB_STORAGE_KEY, JSON.stringify(list));
+      } catch {
+        // Ignore storage quota errors
+      }
+      updateVocabCount();
+    }
+
+    function updateVocabCount() {
+      const el = $('#vocab-count');
+      if (el) el.textContent = String(loadVocab().length);
+    }
+
+    function updateBookmarkButton() {
+      const btn = $('#bookmark-btn');
+      if (!btn) return;
+      if (!currentDefData || !currentDefData.word) {
+        btn.disabled = true;
+        btn.classList.remove('saved');
+        return;
+      }
+      btn.disabled = false;
+      const list = loadVocab();
+      const saved = list.some(
+        (item) => item.lang === currentDefData.lang && item.word.toLowerCase() === currentDefData.word.toLowerCase()
+      );
+      btn.classList.toggle('saved', saved);
+      btn.title = saved ? 'Saved. Remove it from Saved Vocabulary.' : 'Save word to vocabulary';
+    }
+
+    function renderVocabList() {
+      const listEl = $('#vocab-list');
+      if (!listEl) return;
+      const list = loadVocab();
+      listEl.innerHTML = '';
+      if (!list.length) {
+        listEl.innerHTML = '<div class="vocab-empty">No saved words yet. Tap any word and press the bookmark button.</div>';
+        return;
+      }
+      list.forEach((item, idx) => {
+        const card = document.createElement('div');
+        card.className = 'vocab-item';
+        const top = document.createElement('div');
+        top.className = 'vocab-item-top';
+        const wordWrap = document.createElement('div');
+        const isRuCyr = item.lang === 'ru' && /[\u0400-\u04FF]/.test(item.word || '');
+        const isRuLat = item.lang === 'ru' && !isRuCyr && /[A-Za-z']/.test(item.word || '');
+        const ruSub = isRuCyr
+          ? `<div class="vocab-word" style="margin-top:2px;">${escapeHtml(romanizeRu(item.word))}</div>`
+          : isRuLat
+            ? `<div class="vocab-word" style="margin-top:2px;">${escapeHtml(transliterateLatinToRu(item.word))}</div>`
+            : '';
+        wordWrap.innerHTML = `<span class="vocab-word">${escapeHtml(item.word)}</span><span class="vocab-lang">${escapeHtml(item.lang)}</span>${ruSub}`;
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'vocab-delete';
+        delBtn.textContent = 'Remove';
+        delBtn.addEventListener('click', () => {
+          const next = loadVocab();
+          next.splice(idx, 1);
+          saveVocab(next);
+          renderVocabList();
+          updateBookmarkButton();
+        });
+        top.appendChild(wordWrap);
+        top.appendChild(delBtn);
+        card.appendChild(top);
+        if (item.defEn) {
+          const meta = document.createElement('div');
+          meta.className = 'vocab-meta';
+          meta.innerHTML = `<strong>${escapeHtml(item.pos || 'def')}:</strong> ${escapeHtml(item.defEn)}`;
+          card.appendChild(meta);
+        }
+        if (item.enWord && item.lang !== 'en') {
+          const transMeta = document.createElement('div');
+          transMeta.className = 'vocab-meta';
+          transMeta.innerHTML = `<strong>EN:</strong> ${escapeHtml(item.enWord)}`;
+          card.appendChild(transMeta);
+        }
+        for (const [label, words] of [['Antonym', item.antonyms], ['Synonyms', item.synonyms]]) {
+          if (!words?.length || (label === 'Antonym' && item.pos === 'noun')) continue;
+          const relMeta = document.createElement('div');
+          relMeta.className = 'vocab-meta';
+          relMeta.innerHTML = `<strong>${label}:</strong> ${escapeHtml(words.join(', '))}`;
+          card.appendChild(relMeta);
+        }
+        {
+          const exMeta = document.createElement('div');
+          exMeta.className = 'vocab-meta';
+          exMeta.innerHTML = `<strong>Example:</strong> <em>${escapeHtml(exampleFor(item))}</em>`;
+          card.appendChild(exMeta);
+        }
+        listEl.appendChild(card);
+      });
+    }
+
+    function preloadVoices() {
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.getVoices();
+      }
+    }
+
+    async function translateGoogle(text, sourceLang, targetLang, signal) {
+      const normalized = (text || '').trim();
+      if (!normalized) return '';
+      const srcCode = sourceLang === 'pt' ? 'pt' : sourceLang;
+      const tgtCode = targetLang === 'pt' ? 'pt' : targetLang;
+      try {
+        const gUrl = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${encodeURIComponent(srcCode)}&tl=${encodeURIComponent(tgtCode)}&dt=t&q=${encodeURIComponent(normalized)}`;
+        const gRes = await fetch(gUrl, { signal });
+        if (gRes.ok) {
+          const gData = await gRes.json();
+          const gText = Array.isArray(gData?.[0])
+            ? gData[0].map((part) => (part && part[0]) || '').join('').trim()
+            : '';
+          if (gText) return gText;
+        }
+      } catch {
+        // Ignore network / abort errors
+      }
+      return '';
+    }
+
+    async function translateMyMemory(text, sourceLang, targetLang, signal) {
+      const normalized = (text || '').trim();
+      if (!normalized) return '';
+      try {
+        const pair = `${MYMEMORY_PAIR[sourceLang]}|${MYMEMORY_PAIR[targetLang]}`;
+        const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(normalized)}&langpair=${encodeURIComponent(pair)}`;
+        const res = await fetch(url, { signal });
+        if (res.ok) {
+          const data = await res.json();
+          if (Number(data?.responseStatus) !== 200) return translateGoogle(normalized, sourceLang, targetLang, signal);
+          let translated = (data?.responseData?.translatedText || '').trim();
+          if (translated && translated.toLowerCase() === normalized.toLowerCase() && Array.isArray(data?.matches)) {
+            const alt = data.matches.find((m) => m?.translation && m.translation.trim().toLowerCase() !== normalized.toLowerCase());
+            if (alt) translated = alt.translation.trim();
+          }
+          if (translated && translated.toLowerCase() !== normalized.toLowerCase()) {
+            return translated;
+          }
+        }
+      } catch (err) {
+        if (err?.name === 'AbortError') return '';
+      }
+      return translateGoogle(normalized, sourceLang, targetLang, signal);
+    }
+
+    // Very common words where public dictionaries often pick the wrong sense or have no example/antonym.
+    const COMMON_WORDS = {
+      i: { pos: 'pronoun', defEn: 'The speaker or writer, referring to themselves.', example: 'I live in Brazil.' },
+      you: { pos: 'pronoun', defEn: 'The person or people being spoken to.', example: 'You are very kind.' },
+      he: { pos: 'pronoun', defEn: 'A man or boy previously mentioned.', example: 'He works at night.' },
+      she: { pos: 'pronoun', defEn: 'A woman or girl previously mentioned.', example: 'She speaks three languages.' },
+      it: { pos: 'pronoun', defEn: 'A thing or animal previously mentioned.', example: 'It is raining.' },
+      we: { pos: 'pronoun', defEn: 'The speaker together with one or more other people.', example: 'We are friends.' },
+      they: { pos: 'pronoun', defEn: 'The people or things previously mentioned.', example: 'They are at home.' },
+      me: { pos: 'pronoun', defEn: 'The speaker, as the object of a verb or preposition.', example: 'Can you help me?' },
+      my: { pos: 'determiner', defEn: 'Belonging to the speaker.', example: 'This is my house.' },
+      the: { pos: 'article', defEn: 'Used before a specific person or thing already known.', example: 'The sun is bright.' },
+      a: { pos: 'article', defEn: 'Used before one person or thing not previously mentioned.', example: 'I have a question.' },
+      and: { pos: 'conjunction', defEn: 'Used to join words or ideas.', example: 'I like bread and butter.' },
+      of: { pos: 'preposition', defEn: 'Belonging to or connected with.', example: 'I want a cup of tea.' },
+      to: { pos: 'preposition', defEn: 'In the direction of; also marks the infinitive of a verb.', example: 'We are going to school.' },
+      in: { pos: 'preposition', defEn: 'Inside or within.', example: 'The keys are in the bag.' },
+      want: { pos: 'verb', defEn: 'To wish for or desire something.', example: 'I want some water.' },
+      see: { pos: 'verb', defEn: 'To notice or look at with the eyes.', example: 'I can see the sea.' },
+      world: { pos: 'noun', defEn: 'The earth, with all its people and places.', example: 'I want to travel around the world.' },
+      very: { pos: 'adverb', defEn: 'To a high degree.', example: 'The coffee is very hot.', antonyms: ['slightly'], synonyms: ['really', 'extremely'] },
+      much: { pos: 'adverb', defEn: 'To a great extent or degree.', example: 'Thank you very much.', antonyms: ['little'], synonyms: ['greatly'] },
+      many: { pos: 'determiner', defEn: 'A large number of.', example: 'Many people came.', antonyms: ['few'], synonyms: ['numerous'] },
+      good: { example: 'This is a good book.', antonyms: ['bad'] },
+      bad: { example: 'The weather is bad today.', antonyms: ['good'] },
+      big: { example: 'They live in a big house.', antonyms: ['small'] },
+      small: { example: 'I have a small dog.', antonyms: ['big'] },
+      hot: { example: 'The soup is hot.', antonyms: ['cold'] },
+      cold: { example: 'The water is cold.', antonyms: ['hot'] },
+      new: { example: 'I bought a new phone.', antonyms: ['old'] },
+      old: { example: 'This is an old house.', antonyms: ['new'] },
+      cat: { example: 'The cat is sleeping on the sofa.' }
+    };
+
+    async function fetchJson(url, signal) {
+      try {
+        const res = await fetch(url, { signal });
+        return res.ok ? await res.json() : null;
+      } catch {
+        return null;
+      }
+    }
+
+    async function enrichEntry(lang, entry, signal) {
+      const known = Object.hasOwn(COMMON_WORDS, entry.enWord) ? COMMON_WORDS[entry.enWord] : null;
+      if (known) Object.assign(entry, known);
+      const word = encodeURIComponent(entry.enWord);
+      if (!entry.example) {
+        const data = await fetchJson(`https://en.wiktionary.org/api/rest_v1/page/definition/${word}`, signal);
+        const groups = data?.en || [];
+        const same = groups.filter((g) => (g.partOfSpeech || '').toLowerCase() === entry.pos);
+        const html = (same.length ? same : groups)
+          .flatMap((g) => g.definitions || [])
+          .flatMap((d) => d.examples || [])[0];
+        if (html) entry.example = new DOMParser().parseFromString(html, 'text/html').body.textContent.trim();
+      }
+      if (!['adjective', 'adverb', 'verb'].includes(entry.pos)) {
+        entry.antonyms = [];
+      } else if (!entry.antonyms.length) {
+        const data = await fetchJson(`https://api.datamuse.com/words?rel_ant=${word}&max=3`, signal);
+        entry.antonyms = Array.isArray(data) ? data.map((d) => d.word).filter(Boolean) : [];
+      }
+      return entry;
+    }
+
+    // A saved word always shows an example, even if it was saved offline, mid-lookup or by an older version
+    function exampleFor(item) {
+      if (item.example) return item.example;
+      const en = (item.enWord || (item.lang === 'en' ? item.word : '')).toLowerCase();
+      if (Object.hasOwn(COMMON_WORDS, en) && COMMON_WORDS[en].example) return COMMON_WORDS[en].example;
+      const context = (item.context || '').trim();
+      if (en && /\s/.test(context) && context.toLowerCase().split(/[^\p{L}'’]+/u).includes(en)) return context;
+      return `She wrote the word “${en || item.word}” in her notebook.`;
+    }
+
+    async function lookupWordDefinition(lang, word) {
+      const clean = cleanWord(lang, word).toLowerCase();
+      if (!clean || !/\p{L}/u.test(clean)) return null;
+
+      if (activeDefController) {
+        activeDefController.abort();
+      }
+      const controller = new AbortController();
+      activeDefController = controller;
+      const { signal } = controller;
+
+      let enWord = clean;
+      let isVerb = false;
+      if (lang !== 'en') {
+        const queryWord =
+          lang === 'ru' && /[a-z]/i.test(clean) && !/[\u0400-\u04FF]/.test(clean)
+            ? transliterateLatinToRu(clean)
+            : clean;
+        let translated = await translateGoogle(queryWord, lang, 'en', signal);
+        if (!translated && !signal.aborted) {
+          translated = await translateMyMemory(queryWord, lang, 'en', signal);
+        }
+        if (signal.aborted || !translated) return null;
+        const words = translated.toLowerCase()
+          .replace(/[’']m\b/g, ' am').replace(/[’']re\b/g, ' are')
+          .replace(/[’']ll\b/g, ' will').replace(/[’']ve\b/g, ' have')
+          .replace(/^[^\p{L}]+|[^\p{L}]+$/gu, '').split(/\s+/);
+        // "quero" comes back as "I want": skip the subject and helper words to reach the word itself
+        const skip = /^(i|you|he|she|it|we|they|the|a|an|to|will|would|am|is|are|was|were|do|does|did|have|has|had)$/;
+        while (words.length > 1 && skip.test(words[0])) {
+          if (!/^(the|a|an)$/.test(words.shift())) isVerb = true;
+        }
+        enWord = words[0] || translated;
+      }
+
+      // Built-in definitions win: the online dictionary lists "I" as a letter before the pronoun
+      if (Object.hasOwn(COMMON_WORDS, enWord) && COMMON_WORDS[enWord].defEn) {
+        return { enWord, example: '', synonyms: [], antonyms: [], related: [], ...COMMON_WORDS[enWord] };
+      }
+
+      try {
+        const res = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(enWord)}`, { signal });
+        if (!res.ok) {
+          return lang !== 'en'
+            ? { enWord, pos: '', defEn: enWord, example: '', synonyms: [], antonyms: [], related: [] }
+            : null;
+        }
+        const data = await res.json();
+        const entry = Array.isArray(data) ? data[0] : null;
+        const meanings = Array.isArray(entry?.meanings) ? entry.meanings : [];
+        const wantedPos = (Object.hasOwn(COMMON_WORDS, enWord) && COMMON_WORDS[enWord].pos) || (isVerb ? 'verb' : '');
+        const primaryMeaning = meanings.find((m) => m.partOfSpeech === wantedPos) || meanings[0];
+        const primaryDef = primaryMeaning?.definitions?.[0];
+        const defEn = primaryDef?.definition || (lang !== 'en' ? enWord : '');
+        if (!defEn) return null;
+
+        const pos = primaryMeaning?.partOfSpeech || '';
+        let example = primaryDef?.example || '';
+        if (!example) {
+          for (const m of meanings) {
+            const withEx = (m.definitions || []).find((d) => d && d.example);
+            if (withEx) {
+              example = withEx.example;
+              break;
+            }
+          }
+        }
+        const collect = (key) => [...new Set((primaryMeaning ? [primaryMeaning] : [])
+          .flatMap((m) => [...(m[key] || []), ...(m.definitions || []).flatMap((d) => d[key] || [])]))].slice(0, 3);
+        const result = await enrichEntry(lang, { enWord, pos, defEn, example, synonyms: collect('synonyms'), antonyms: collect('antonyms'), related: [] }, signal);
+        return signal.aborted ? null : result;
+      } catch (err) {
+        if (err?.name === 'AbortError') return null;
+        return lang !== 'en'
+          ? { enWord, pos: '', defEn: enWord, example: '', synonyms: [], antonyms: [], related: [] }
+          : null;
+      } finally {
+        if (activeDefController === controller) {
+          activeDefController = null;
+        }
+      }
+    }
+
+    function getMeowAudioContext() {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return null;
+      if (!meowAudioCtx) meowAudioCtx = new AudioCtx();
+      if (meowAudioCtx.state === 'suspended') {
+        meowAudioCtx.resume().catch(() => {});
+      }
+      return meowAudioCtx;
+    }
+
+    function createMeowAudio(url) {
+      const audio = new Audio();
+      audio.preload = 'auto';
+      audio.playsInline = true;
+      audio.src = url;
+      return audio;
+    }
+
+    async function fetchAndDecodeMeow(url) {
+      if (meowDecodedBuffers.has(url)) return meowDecodedBuffers.get(url);
+      if (meowFetchingUrls.has(url)) return null;
+      meowFetchingUrls.add(url);
+      try {
+        const res = await fetch(url, { mode: 'cors', cache: 'force-cache' });
+        if (!res.ok) return null;
+        const arr = await res.arrayBuffer();
+        if (!arr || arr.byteLength === 0) return null;
+        const ctx = getMeowAudioContext();
+        if (!ctx) return null;
+        const buf = await new Promise((resolve, reject) => {
+          ctx.decodeAudioData(arr.slice(0), resolve, reject);
+        });
+        meowDecodedBuffers.set(url, buf);
+        meowWorkingUrl = url;
+        return buf;
+      } catch {
+        return null;
+      } finally {
+        meowFetchingUrls.delete(url);
+      }
+    }
+
+    async function fetchMeowBlobSrc(url) {
+      if (meowBlobUrls.has(url)) return meowBlobUrls.get(url);
+      try {
+        const res = await fetch(url, { mode: 'cors', cache: 'force-cache' });
+        if (!res.ok) return null;
+        const blob = await res.blob();
+        if (!blob || blob.size === 0) return null;
+        const blobUrl = URL.createObjectURL(blob);
+        meowBlobUrls.set(url, blobUrl);
+        return blobUrl;
+      } catch {
+        return null;
+      }
+    }
+
+    async function loadCatMeowSample() {
+      if (meowAudioEls.length === 0) {
+        meowAudioEls = CAT_MEOW_SAMPLE_URLS.map((url) => createMeowAudio(url));
+      }
+      for (const url of CAT_MEOW_SAMPLE_URLS) {
+        fetchAndDecodeMeow(url);
+        fetchMeowBlobSrc(url);
+      }
+    }
+
+    function playMeowClip(durationMs, rate = 1.0, volume = 0.95, onDone = null) {
+      const urls = meowWorkingUrl
+        ? [meowWorkingUrl, ...CAT_MEOW_SAMPLE_URLS.filter((u) => u !== meowWorkingUrl)]
+        : CAT_MEOW_SAMPLE_URLS;
+      const ctx = getMeowAudioContext();
+      let settled = false;
+      const finishOnce = (ok) => {
+        if (settled) return;
+        settled = true;
+        if (onDone) onDone(ok);
+      };
+      const cachedUrl = urls.find((u) => meowDecodedBuffers.has(u));
+      if (ctx && cachedUrl) {
+        try {
+          const src = ctx.createBufferSource();
+          src.buffer = meowDecodedBuffers.get(cachedUrl);
+          src.playbackRate.value = rate;
+          const gain = ctx.createGain();
+          gain.gain.value = volume;
+          src.connect(gain);
+          gain.connect(ctx.destination);
+          src.onended = () => finishOnce(true);
+          // Skip leading silence and cut the recording off, so each play is one short meow
+          const samples = src.buffer.getChannelData(0);
+          const onset = Math.max(0, samples.findIndex((v) => Math.abs(v) > 0.05));
+          src.start(0, onset / src.buffer.sampleRate, (durationMs / 1000) * rate);
+          setTimeout(() => finishOnce(true), durationMs);
+          return;
+        } catch {
+          // Fall through
+        }
+      }
+      const tryElement = (i) => {
+        if (i >= urls.length) {
+          finishOnce(false);
+          return;
+        }
+        const el = createMeowAudio(meowBlobUrls.get(urls[i]) || urls[i]);
+        el.volume = volume;
+        el.playbackRate = rate;
+        el.play().then(() => {
+          meowWorkingUrl = urls[i];
+          setTimeout(() => {
+            try { el.pause(); } catch {}
+            finishOnce(true);
+          }, durationMs);
+        }).catch(() => tryElement(i + 1));
+      };
+      tryElement(0);
+    }
+
+    let meowRun = 0;
+    function catMeowSequence() {
+      const run = ++meowRun;
+      clearTimeout(meowSequenceTimer);
+      getMeowAudioContext();
+      loadCatMeowSample();
+      if (!state.speakingLang) setCatTalking(true);
+      const next = (fn, ms) => {
+        if (run === meowRun) meowSequenceTimer = setTimeout(fn, ms);
+      };
+      playMeowClip(240, 1.05, 0.95, () => next(() => {
+        playMeowClip(260, 1.15, 0.9, () => next(() => {
+          if (!state.speakingLang) setCatTalking(false);
+        }, 60));
+      }, 140));
+    }
+
+    function tokenizeWords(text) {
+      const parts = (text || '').split(/(\s+)/);
+      const tokens = [];
+      let wordIdx = 0;
+      for (const part of parts) {
+        if (!part) continue;
+        if (/^\s+$/.test(part)) {
+          tokens.push({ type: 'space', text: part });
+        } else {
+          tokens.push({ type: 'word', text: part, idx: wordIdx++ });
+        }
+      }
+      return tokens;
+    }
+
+    function buildFallbackAlignments() {
+      const ptWords = tokenizeWords(state.texts.pt).filter((t) => t.type === 'word');
+      const enWords = tokenizeWords(state.texts.en).filter((t) => t.type === 'word');
+      const ruWords = tokenizeWords(state.texts.ru).filter((t) => t.type === 'word');
+      const maxLen = Math.max(ptWords.length, enWords.length, ruWords.length);
+      state.alignments = Array.from({ length: maxLen }, (_, i) => ({
+        ptIdx: i < ptWords.length ? i : null,
+        enIdx: i < enWords.length ? i : null,
+        ruIdx: i < ruWords.length ? i : null,
+        pos: '',
+        defEn: ''
+      }));
+    }
+
+    function setDefBarDefault() {
+      $('#def-top').textContent = '';
+      $('#def-bottom').textContent = '';
+      $('#def-extra').textContent = '';
+      currentDefData = null;
+      updateBookmarkButton();
+    }
+
+    function updateSpeakIcons() {
+      LANGS.forEach((lang) => {
+        const icon = state.speakingLang === lang ? ICON_STOP : ICON_SPEAKER;
+        const btnEdit = $(`#speak-edit-${lang}`);
+        if (btnEdit) {
+          btnEdit.innerHTML = icon;
+          btnEdit.classList.toggle('speaking', state.speakingLang === lang && lang !== 'pt');
+        }
+      });
+    }
+
+    let ttsFallbackTimer = null;
+    function clearTtsFallbackHighlight() {
+      if (ttsFallbackTimer) {
+        clearInterval(ttsFallbackTimer);
+        ttsFallbackTimer = null;
+      }
+      $$('.word-token.speaking-word').forEach((el) => el.classList.remove('speaking-word'));
+    }
+
+    function highlightSpeakingWord(lang, wordIdx) {
+      $$('.word-token.speaking-word').forEach((el) => el.classList.remove('speaking-word'));
+      const token = $(`#view-${lang} .word-token[data-idx="${wordIdx}"]`);
+      if (token) token.classList.add('speaking-word');
+    }
+
+    let activeUtterance = null;
+
+    function stopSpeaking() {
+      activeUtterance = null;
+      clearTtsFallbackHighlight();
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+      state.speakingLang = null;
+      setCatTalking(false);
+      updateSpeakIcons();
+    }
+
+    function startUtterance(lang, text, followWords) {
+      stopListening(true);
+      const spoken = lang === 'ru' ? toRussianScript(text) : text;
+      const utter = new SpeechSynthesisUtterance(spoken);
+      utter.lang = TTS_LOCALE[lang] || 'en-US';
+      activeUtterance = utter;
+      state.speakingLang = lang;
+      setCatTalking(true, lang);
+      updateSpeakIcons();
+      if (followWords) {
+        utter.onboundary = (e) => {
+          if (activeUtterance !== utter || (e.name && e.name !== 'word')) return;
+          const before = spoken.slice(0, e.charIndex + 1).trim().split(/\s+/).length;
+          highlightSpeakingWord(lang, before - 1);
+        };
+      }
+      // A cancelled utterance reports its end late; ignore it so it cannot reset the new one
+      utter.onend = utter.onerror = () => {
+        if (activeUtterance !== utter) return;
+        activeUtterance = null;
+        clearTtsFallbackHighlight();
+        state.speakingLang = null;
+        setCatTalking(false);
+        updateSpeakIcons();
+      };
+      window.speechSynthesis.speak(utter);
+    }
+
+    function speakWord(lang, word) {
+      const clean = cleanWord(lang, word);
+      if (!clean || !('speechSynthesis' in window)) return;
+      stopSpeaking();
+      startUtterance(lang, clean, false);
+    }
+
+    function speakText(lang) {
+      const text = (state.texts[lang] || '').trim();
+      if (!text || !('speechSynthesis' in window)) return;
+      if (state.speakingLang === lang) {
+        stopSpeaking();
+        return;
+      }
+      stopSpeaking();
+      clearHighlight();
+      startUtterance(lang, text, true);
+    }
+
+    let defSeq = 0;
+    function showDefinition(tokenEl) {
+      if (!tokenEl) {
+        setDefBarDefault();
+        return;
+      }
+      const lang = tokenEl.dataset.lang;
+      const word = cleanWord(lang, tokenEl.dataset.word || tokenEl.textContent || '');
+      if (!word) {
+        setDefBarDefault();
+        return;
+      }
+      const seq = ++defSeq;
+      currentDefData = { lang, word, enWord: '', pos: '', defEn: '', example: '', synonyms: [], antonyms: [], related: [] };
+      updateBookmarkButton();
+      $('#def-top').textContent = word;
+      $('#def-bottom').textContent = 'Searching definition...';
+      $('#def-extra').textContent = '';
+      lookupWordDefinition(lang, word).then((dictEntry) => {
+        if (seq !== defSeq) return;
+        if (!dictEntry) {
+          $('#def-bottom').textContent = $$('.status-dot.error').length
+            ? 'No definition: the translation service could not be reached.'
+            : 'Definition not found.';
+          return;
+        }
+        currentDefData = { lang, word, ...dictEntry };
+        // Fill in a word that was bookmarked while its definition was still loading
+        const list = loadVocab();
+        const saved = list.find((item) => item.lang === lang && item.word.toLowerCase() === word.toLowerCase());
+        if (saved) {
+          Object.assign(saved, dictEntry);
+          saveVocab(list);
+        }
+        updateBookmarkButton();
+        const pos = dictEntry.pos ? ` (${dictEntry.pos})` : '';
+        $('#def-top').textContent = `${word}${pos}`;
+        $('#def-bottom').textContent = dictEntry.defEn;
+        $('#def-extra').textContent = dictEntry.antonyms?.length ? `Antonym: ${dictEntry.antonyms.join(', ')}` : '';
+      });
+    }
+
+    function clearHighlight() {
+      defSeq++;
+      state.highlightedWord = null;
+      $$('.word-token.active-word').forEach((el) => el.classList.remove('active-word'));
+      setDefBarDefault();
+    }
+
+    function applyHighlight(lang, idx, tokenEl = null) {
+      $$('.word-token.active-word').forEach((el) => el.classList.remove('active-word'));
+      const target = tokenEl || $(`#view-${lang} .word-token[data-idx="${idx}"]`);
+      if (!target) {
+        state.highlightedWord = null;
+        setDefBarDefault();
+        return;
+      }
+      target.classList.add('active-word');
+      state.highlightedWord = { lang, idx, word: target.dataset.word };
+      showDefinition(target);
+    }
+
+    function renderRowWords(lang) {
+      const viewEl = $(`#view-${lang}`);
+      if (!viewEl) return;
+      const tokens = tokenizeWords(state.texts[lang] || '');
+      viewEl.innerHTML = '';
+      tokens.forEach((tok) => {
+        if (tok.type === 'space') {
+          const spacer = document.createElement('span');
+          spacer.textContent = '\u00A0';
+          spacer.style.display = 'inline-block';
+          spacer.style.width = '0.32em';
+          viewEl.appendChild(spacer);
+          return;
+        }
+        const span = document.createElement('span');
+        span.className = 'word-token';
+        span.textContent = tok.text;
+        span.dataset.lang = lang;
+        span.dataset.idx = String(tok.idx);
+        span.dataset.word = tok.text;
+        if (state.highlightedWord?.lang === lang && state.highlightedWord?.idx === tok.idx) {
+          span.classList.add('active-word');
+        }
+        span.addEventListener('click', (e) => {
+          e.stopPropagation();
+          applyHighlight(lang, tok.idx, span);
+          speakWord(lang, tok.text);
+        });
+        viewEl.appendChild(span);
+      });
+    }
+
+    function setStatus(lang, mode) {
+      const dot = $(`#active-${lang}`);
+      if (!dot) return;
+      dot.className = 'status-dot' + (mode === 'loading' ? ' loading' : mode === 'error' ? ' error' : '');
+    }
+
+    function updateRuLivePreview(text) {
+      const el = $('#ru-live-cyr');
+      if (!el) return;
+      const raw = text || '';
+      if (!raw.trim()) {
+        el.textContent = '';
+        return;
+      }
+      const hasCyr = /[\u0400-\u04FF]/.test(raw);
+      const hasLat = /[A-Za-z']/.test(raw);
+      if (hasCyr) {
+        el.textContent = romanizeRu(raw);
+      } else if (hasLat && state.ruTranslitFromLatin) {
+        el.textContent = transliterateLatinToRu(raw);
+      } else {
+        el.textContent = '';
+      }
+    }
+
+    function fitAllPhraseFontSizes() {
+      const bodies = LANGS.map((lang) => ({
+        lang,
+        rowBody: $(`.row[data-lang="${lang}"] .row-body`)
+      })).filter((x) => x.rowBody);
+      if (!bodies.length) return;
+
+      const maxSize = Math.min(28, Math.max(19, window.innerWidth * 0.03));
+      const minSize = 11;
+      const setAllSizes = (px) => {
+        bodies.forEach(({ rowBody }) => {
+          rowBody.style.setProperty('--phrase-font-size', `${px.toFixed(1)}px`);
+          const input = rowBody.querySelector('.lang-input');
+          if (input) {
+            input.style.height = 'auto';
+            input.style.height = `${input.scrollHeight}px`;
+          }
+        });
+      };
+      const anyOverflows = () => bodies.some(({ rowBody }) => rowBody.scrollHeight > rowBody.clientHeight + 1);
+
+      setAllSizes(maxSize);
+      if (!anyOverflows()) return;
+
+      let lo = minSize;
+      let hi = maxSize;
+      for (let i = 0; i < 12; i++) {
+        const mid = (lo + hi) / 2;
+        setAllSizes(mid);
+        if (anyOverflows()) hi = mid;
+        else lo = mid;
+      }
+      setAllSizes(lo);
+    }
+
+    function fitPhraseFontSize() {
+      fitAllPhraseFontSizes();
+    }
+
+    function renderAllViews() {
+      const hl = state.highlightedWord;
+      if (hl) {
+        const words = tokenizeWords(state.texts[hl.lang] || '').filter((t) => t.type === 'word');
+        if (words[hl.idx]?.text !== hl.word) clearHighlight();
+      }
+      LANGS.forEach((lang) => {
+        renderRowWords(lang);
+        const input = $(`#input-${lang}`);
+        if (input && input.value !== state.texts[lang]) {
+          input.value = state.texts[lang] || '';
+        }
+      });
+      updateRuLivePreview(state.texts.ru);
+      fitAllPhraseFontSizes();
+    }
+
+    function enterEditMode(lang, selectAll = false) {
+      clearBlurExitTimer();
+      stopSpeaking();
+      state.editingLang = lang;
+      const input = $(`#input-${lang}`);
+      $$('.row').forEach((row) => row.classList.toggle('editing', row.dataset.lang === lang));
+      const currentText = state.texts[lang] ?? '';
+      if (lang === 'ru') updateRuLivePreview(currentText);
+      if (input) {
+        input.value = currentText;
+        input.focus();
+        if (selectAll) input.select();
+        else input.setSelectionRange(input.value.length, input.value.length);
+      }
+    }
+
+    function exitEditMode() {
+      clearBlurExitTimer();
+      if (!state.editingLang) return;
+      state.editingLang = null;
+      $$('.row').forEach((row) => row.classList.remove('editing'));
+      renderAllViews();
+    }
+
+    let translateTimer = null;
+
+    function cancelTranslation() {
+      clearTimeout(translateTimer);
+      activeTranslateController?.abort();
+      state.requestSeq++;
+      LANGS.forEach((l) => setStatus(l, 'ready'));
+    }
+
+    async function translateWithoutAI(sourceLang, text) {
+      if (activeTranslateController) activeTranslateController.abort();
+      const controller = new AbortController();
+      activeTranslateController = controller;
+      const { signal } = controller;
+      const seq = ++state.requestSeq;
+      const expectedSourceText = text || '';
+      const targets = LANGS.filter((l) => l !== sourceLang);
+      setStatus(sourceLang, 'ready');
+      targets.forEach((l) => setStatus(l, 'loading'));
+
+      const trimmed = expectedSourceText.trim();
+      if (!trimmed) {
+        targets.forEach((l) => {
+          state.texts[l] = '';
+          setStatus(l, 'ready');
+        });
+        state.romanRu = '';
+        renderAllViews();
+        return;
+      }
+
+      const queryText =
+        sourceLang === 'ru' && state.ruTranslitFromLatin
+          ? toRussianScript(trimmed)
+          : trimmed;
+
+      const translateWithFallback = async (txt, src, tgt) => {
+        const g = await translateGoogle(txt, src, tgt, signal);
+        return g || translateMyMemory(txt, src, tgt, signal);
+      };
+
+      const [t1, t2] = await Promise.all([
+        translateWithFallback(queryText, sourceLang, targets[0]),
+        translateWithFallback(queryText, sourceLang, targets[1])
+      ]);
+
+      if (seq !== state.requestSeq || signal.aborted) return;
+      if ((state.texts[sourceLang] || '') !== expectedSourceText) return;
+
+      const results = [t1, t2];
+      targets.forEach((l, i) => { state.texts[l] = results[i] || ''; });
+      state.romanRu = romanizeRu(state.texts.ru);
+      buildFallbackAlignments();
+      targets.forEach((l, i) => setStatus(l, results[i] ? 'ready' : 'error'));
+      renderAllViews();
+      if (t1 && t2) {
+        addPhraseToHistory(state.texts, sourceLang);
+      } else {
+        $('#def-bottom').textContent = 'Translation failed: the translation service could not be reached.';
+      }
+
+      const sourceWords = tokenizeWords(queryText).filter((t) => t.type === 'word' && /\p{L}/u.test(t.text));
+      if (sourceWords.length === 1 && t1 && t2) {
+        const targetToken = $(`#view-${sourceLang} .word-token[data-idx="0"]`);
+        if (targetToken) applyHighlight(sourceLang, 0, targetToken);
+      }
+    }
+
+    function scheduleTranslation(sourceLang) {
+      clearTimeout(translateTimer);
+      translateTimer = setTimeout(() => {
+        translateWithoutAI(sourceLang, state.texts[sourceLang]);
+      }, 450);
+    }
+
+    let recognition = null;
+
+    function updateMicButtons() {
+      $$('.mic-btn').forEach((btn) => {
+        btn.classList.toggle('listening', btn.dataset.mic === state.listeningLang);
+      });
+    }
+
+    function stopListening(discard = false) {
+      const rec = recognition;
+      if (rec) {
+        if (discard) recognition = null;
+        try { discard ? rec.abort() : rec.stop(); } catch {}
+      }
+      state.listeningLang = null;
+      updateMicButtons();
+    }
+
+    function toggleSpeechToText(lang) {
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) {
+        $('#def-bottom').textContent = 'Dictation is not supported in this browser.';
+        return;
+      }
+      if (state.listeningLang === lang) {
+        stopListening();
+        return;
+      }
+      stopSpeaking();
+      stopListening(true);
+      try {
+        const rec = new SpeechRec();
+        rec.lang = TTS_LOCALE[lang];
+        rec.interimResults = true;
+        rec.continuous = false;
+        recognition = rec;
+        state.listeningLang = lang;
+        updateMicButtons();
+        rec.onresult = (event) => {
+          if (recognition !== rec) return;
+          let transcript = '';
+          for (let i = 0; i < event.results.length; i++) {
+            transcript += event.results[i][0].transcript;
+          }
+          cancelTranslation();
+          clearHighlight();
+          state.texts[lang] = transcript.trim();
+          state.lastSourceLang = lang;
+          renderAllViews();
+          scheduleTranslation(lang);
+        };
+        rec.onerror = (event) => {
+          if (recognition === rec && event.error !== 'aborted') {
+            $('#def-bottom').textContent = `Dictation error: ${event.error}`;
+          }
+        };
+        rec.onend = () => {
+          if (recognition !== rec) return;
+          recognition = null;
+          state.listeningLang = null;
+          updateMicButtons();
+        };
+        rec.start();
+      } catch {
+        stopListening(true);
+      }
+    }
+
+    $$('.row-body').forEach((body) => {
+      body.addEventListener('click', (e) => {
+        if (e.target.closest('.word-token') || e.target.closest('.tts-inline') || e.target.closest('.lang-input')) {
+          return;
+        }
+        const row = body.closest('.row');
+        if (!row) return;
+        const lang = row.dataset.lang;
+        const tokens = Array.from(body.querySelectorAll(`.word-token[data-lang="${lang}"]`));
+        if (state.editingLang !== lang && tokens.length > 0) {
+          const hitPadX = 14;
+          const hitPadY = 10;
+          let nearest = null;
+          let nearestDist = Infinity;
+          for (const tok of tokens) {
+            const rect = tok.getBoundingClientRect();
+            const dx = Math.max(rect.left - e.clientX, 0, e.clientX - rect.right);
+            const dy = Math.max(rect.top - e.clientY, 0, e.clientY - rect.bottom);
+            if (dx <= hitPadX && dy <= hitPadY) {
+              const dist = Math.hypot(dx, dy);
+              if (dist < nearestDist) {
+                nearestDist = dist;
+                nearest = tok;
+              }
+            }
+          }
+          if (nearest) {
+            applyHighlight(lang, Number(nearest.dataset.idx), nearest);
+            speakWord(lang, nearest.dataset.word || nearest.textContent || '');
+            return;
+          }
+        }
+        enterEditMode(lang, true);
+      });
+    });
+
+    LANGS.forEach((lang) => {
+      const input = $(`#input-${lang}`);
+      input?.addEventListener('input', () => {
+        const val = input.value;
+        state.texts[lang] = val;
+        state.lastSourceLang = lang;
+        stopListening(true);
+        cancelTranslation();
+        clearHighlight();
+        renderRowWords(lang);
+        if (lang === 'ru') updateRuLivePreview(val);
+        fitPhraseFontSize();
+        scheduleTranslation(lang);
+      });
+      input?.addEventListener('keydown', (e) => {
+        if (e.isComposing) return;
+        if (e.key === 'Escape' || (e.key === 'Enter' && !e.shiftKey)) {
+          e.preventDefault();
+          exitEditMode();
+        }
+      });
+      input?.addEventListener('blur', () => {
+        clearBlurExitTimer();
+        blurExitTimer = setTimeout(() => {
+          blurExitTimer = null;
+          if (state.editingLang === lang && document.activeElement !== input) {
+            exitEditMode();
+          }
+        }, 120);
+      });
+    });
+
+    $$('[data-speak]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        speakText(btn.dataset.speak);
+      });
+    });
+
+    document.addEventListener('click', (e) => {
+      if (state.editingLang && !e.target.closest(`.row[data-lang="${state.editingLang}"]`)) {
+        exitEditMode();
+      }
+    });
+
+    $$('[data-copy]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const text = state.texts[btn.dataset.copy] || '';
+        if (!text) return;
+        const fallback = () => {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          try { document.execCommand('copy'); } catch {}
+          document.body.removeChild(ta);
+        };
+        if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).catch(fallback);
+        else fallback();
+      });
+    });
+
+    $$('[data-mic]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleSpeechToText(btn.dataset.mic);
+      });
+    });
+
+    $('#bookmark-btn')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!currentDefData) return;
+      const list = loadVocab();
+      const existingIdx = list.findIndex(
+        (item) => item.lang === currentDefData.lang && item.word.toLowerCase() === currentDefData.word.toLowerCase()
+      );
+      if (existingIdx >= 0) return;
+      list.unshift({ ...currentDefData, context: state.texts.en, savedAt: Date.now() });
+      saveVocab(list);
+      updateBookmarkButton();
+    });
+
+    $('#open-vocab-btn')?.addEventListener('click', (e) => {
+      renderVocabList();
+      openModal('#vocab-modal', e.currentTarget);
+    });
+    $('#close-vocab-btn')?.addEventListener('click', () => closeModal('#vocab-modal'));
+    $('#vocab-modal')?.addEventListener('click', (e) => {
+      if (e.target === $('#vocab-modal')) closeModal('#vocab-modal');
+    });
+
+    $('#open-history-btn')?.addEventListener('click', (e) => {
+      renderHistoryList();
+      openModal('#history-modal', e.currentTarget);
+    });
+    $('#close-history-btn')?.addEventListener('click', () => closeModal('#history-modal'));
+    $('#clear-history-btn')?.addEventListener('click', () => {
+      saveHistory([]);
+      renderHistoryList();
+    });
+    $('#history-modal')?.addEventListener('click', (e) => {
+      if (e.target === $('#history-modal')) closeModal('#history-modal');
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        if ($('#vocab-modal')?.classList.contains('open')) closeModal('#vocab-modal');
+        if ($('#history-modal')?.classList.contains('open')) closeModal('#history-modal');
+      }
+    });
+
+    window.addEventListener('pagehide', () => {
+      meowBlobUrls.forEach((url) => {
+        try { URL.revokeObjectURL(url); } catch {}
+      });
+      meowBlobUrls.clear();
+    });
+
+    const catMascot = $('#cat-mascot');
+    if (catMascot) {
+      catMascot.setAttribute('role', 'button');
+      catMascot.setAttribute('tabindex', '0');
+      catMascot.addEventListener('click', (e) => {
+        e.stopPropagation();
+        catMeowSequence();
+      });
+      catMascot.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          catMeowSequence();
+        }
+      });
+    }
+
+    preloadVoices();
+    loadCatMeowSample();
+    LANGS.forEach((l) => setStatus(l, 'ready'));
+    updateVocabCount();
+    setDefBarDefault();
+    buildFallbackAlignments();
+    renderAllViews();
+
+    document.fonts?.ready.then(fitAllPhraseFontSizes);
+
+    window.addEventListener('storage', () => {
+      updateVocabCount();
+      updateBookmarkButton();
+      if ($('#vocab-modal').classList.contains('open')) renderVocabList();
+      if ($('#history-modal').classList.contains('open')) renderHistoryList();
+    });
+
+    let resizeRaf = null;
+    window.addEventListener('resize', () => {
+      if (resizeRaf) cancelAnimationFrame(resizeRaf);
+      resizeRaf = requestAnimationFrame(() => {
+        fitAllPhraseFontSizes();
+        resizeRaf = null;
+      });
+    });
+  </script>
+</body>
+</html>

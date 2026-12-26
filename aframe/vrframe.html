@@ -12,7 +12,7 @@
       background: #000;
     }
     /* Keep video in the render tree so iOS keeps decoding frames.
-       Off-screen + tiny size is enough; display:none breaks the texture. */
+       display:none breaks the texture on iPhone. */
     #bgvideo {
       position: fixed;
       left: -9999px;
@@ -46,6 +46,7 @@
       background: rgba(255, 255, 255, 0.55);
       border-radius: 50%;
       pointer-events: none;
+      transition: none;
     }
   </style>
 </head>
@@ -66,22 +67,23 @@
     device-orientation-permission-ui="enabled: true"
     renderer="antialias: true; colorManagement: true">
 
-    <!-- Camera + background plane (follows look) -->
+    <!-- Camera rig -->
     <a-entity id="rig" position="0 0 0">
       <a-entity id="cam"
                 camera="fov: 80"
                 look-controls="pointerLockEnabled: false"
                 wasd-controls="enabled: false"
                 position="0 1.6 0">
-        <!-- Background: double-sided, no depth write so world geometry draws on top -->
+        <!-- Background plane (size set dynamically) -->
         <a-entity id="bgPlane"
-                  geometry="primitive: plane; width: 4; height: 4"
+                  geometry="primitive: plane; width: 1; height: 1"
                   position="0 0 -1.2"
                   material="shader: flat; src: #bgvideo; side: double; depthTest: false; depthWrite: false; transparent: false">
         </a-entity>
       </a-entity>
     </a-entity>
 
+    <!-- Spinning box in world space -->
     <a-box id="spinBox"
            position="0 1.6 -5"
            color="tomato"
@@ -92,19 +94,22 @@
   </a-scene>
 
   <script>
-    const video = document.getElementById('bgvideo');
-    const box = document.getElementById('spinBox');
-    const cam = document.getElementById('cam');
-    const rig = document.getElementById('rig');
+    const video   = document.getElementById('bgvideo');
+    const box     = document.getElementById('spinBox');
+    const cam     = document.getElementById('cam');
+    const rig     = document.getElementById('rig');
+    const bgPlane = document.getElementById('bgPlane');
     const joystick = document.getElementById('joystick');
-    const knob = document.getElementById('joystick-knob');
+    const knob    = document.getElementById('joystick-knob');
 
-    // ---- Camera stream ----
+    const PLANE_DIST = 1.2; // must match bgPlane z position
+
+    // ---------- Camera stream ----------
     function startCamera() {
       const constraints = {
         video: {
           facingMode: { ideal: 'environment' },
-          width: { ideal: 1280 },
+          width:  { ideal: 1280 },
           height: { ideal: 720 }
         },
         audio: false
@@ -112,8 +117,6 @@
       navigator.mediaDevices.getUserMedia(constraints)
         .then(stream => {
           video.srcObject = stream;
-          // iOS needs an explicit play() after a user gesture sometimes;
-          // we also call it on first pointer interaction below.
           const p = video.play();
           if (p && p.catch) p.catch(() => {});
         })
@@ -121,7 +124,49 @@
     }
     startCamera();
 
-    // ---- Virtual joystick ----
+    // ---------- Fit background plane (no stretch) ----------
+    function fitBackgroundPlane() {
+      if (!video.videoWidth || !video.videoHeight) return;
+
+      const threeCam = cam.getObject3D('camera');
+      if (!threeCam) return;
+
+      const fov = threeCam.fov * (Math.PI / 180);
+      const canvas = document.querySelector('canvas.a-canvas');
+      const canvasAspect = canvas
+        ? canvas.clientWidth / canvas.clientHeight
+        : window.innerWidth / window.innerHeight;
+
+      // Size that fills the camera frustum at this distance
+      const planeHeight = 2 * PLANE_DIST * Math.tan(fov / 2);
+      const planeWidth  = planeHeight * canvasAspect;
+
+      const videoAspect = video.videoWidth / video.videoHeight;
+
+      // Cover mode (like CSS background-size: cover)
+      let w = planeWidth;
+      let h = planeHeight;
+      if (videoAspect > canvasAspect) {
+        w = h * videoAspect;          // video wider → crop sides
+      } else {
+        h = w / videoAspect;          // video taller → crop top/bottom
+      }
+
+      bgPlane.setAttribute('geometry', {
+        primitive: 'plane',
+        width: w,
+        height: h
+      });
+      bgPlane.setAttribute('position', `0 0 ${-PLANE_DIST}`);
+    }
+
+    video.addEventListener('loadedmetadata', fitBackgroundPlane);
+    video.addEventListener('resize', fitBackgroundPlane);
+
+    window.addEventListener('resize', () => setTimeout(fitBackgroundPlane, 100));
+    window.addEventListener('orientationchange', () => setTimeout(fitBackgroundPlane, 300));
+
+    // ---------- Virtual joystick ----------
     let dragging = false;
     let startX = 0, startY = 0;
     const move = { x: 0, z: 0 };
@@ -152,7 +197,6 @@
         dx = (dx / len) * maxRadius;
         dy = (dy / len) * maxRadius;
       }
-      // Normalize to roughly -1..1
       move.x = dx / maxRadius;
       move.z = dy / maxRadius;
       setKnob(dx, dy);
@@ -169,18 +213,18 @@
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onEnd);
     window.addEventListener('pointercancel', onEnd);
-    // Touch fallbacks (older iOS)
+    // Touch fallbacks
     joystick.addEventListener('touchstart', onStart, { passive: false });
     window.addEventListener('touchmove', onMove, { passive: false });
     window.addEventListener('touchend', onEnd);
     window.addEventListener('touchcancel', onEnd);
 
-    // ---- Tick: rotate box + move rig using camera facing ----
+    // ---------- Tick: rotate box + move rig using camera facing ----------
     AFRAME.registerComponent('tick-box', {
       tick: function (time, timeDelta) {
-        const dt = Math.min(timeDelta, 50) / 1000; // clamp spikes
+        const dt = Math.min(timeDelta, 50) / 1000;
 
-        // Smooth, frame-rate independent spin (~ half turn / sec)
+        // Smooth spin (~ half turn per second)
         box.object3D.rotation.y += 0.5 * Math.PI * dt * 1.1;
 
         if (move.x === 0 && move.z === 0) return;
@@ -189,25 +233,29 @@
         const rigObj = rig.object3D;
 
         const forward = new THREE.Vector3();
-        const right = new THREE.Vector3();
-        camObj.getWorldDirection(forward); // where the user is looking
+        const right   = new THREE.Vector3();
+        camObj.getWorldDirection(forward);
         forward.y = 0;
         forward.normalize();
         right.crossVectors(new THREE.Vector3(0, 1, 0), forward).normalize();
 
         const speed = 2.2; // m/s
         rigObj.position.addScaledVector(forward, -move.z * speed * dt);
-        rigObj.position.addScaledVector(right, move.x * speed * dt);
+        rigObj.position.addScaledVector(right,    move.x * speed * dt);
       }
     });
 
     const scene = document.querySelector('a-scene');
     scene.setAttribute('tick-box', '');
 
-    // Do NOT auto-enter VR — that often kills the camera texture on iOS.
+    scene.addEventListener('loaded', () => {
+      setTimeout(fitBackgroundPlane, 200);
+    });
+
+    // Do NOT auto-enter VR — it often kills the camera texture on iOS.
     // User can tap the VR button when ready.
 
-    // Motion permission (device orientation) after first tap
+    // Motion permission + re-play video after first tap
     function enableMotion() {
       if (typeof DeviceMotionEvent !== 'undefined' &&
           typeof DeviceMotionEvent.requestPermission === 'function') {
@@ -217,6 +265,9 @@
     }
     document.body.addEventListener('click', enableMotion, { once: true });
     document.body.addEventListener('touchend', enableMotion, { once: true });
+
+    // If metadata already available
+    if (video.readyState >= 1) fitBackgroundPlane();
   </script>
 </body>
 </html>

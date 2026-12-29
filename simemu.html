@@ -223,9 +223,8 @@
   const simGbaBtn = document.getElementById('sim-gba');
 
   const simTargets = { gb: true, gba: true };
-  const blobUrls = { gb: null, gba: null };
 
-  // IndexedDB helper for ROM persistence (better than localStorage)
+  // IndexedDB ROM storage
   function openRomDb() {
     return new Promise((resolve, reject) => {
       const req = indexedDB.open('duallink_roms', 1);
@@ -291,9 +290,7 @@
   layoutScreens();
   window.addEventListener('resize', layoutScreens);
 
-  function buildFrameDoc(core, romBlobUrl, romName) {
-    const romLine = romBlobUrl ? `window.EJS_gameUrl = ${JSON.stringify(romBlobUrl)};` : '';
-    const nameLine = romName ? `window.EJS_gameName = ${JSON.stringify(romName)};` : '';
+  function buildHostDoc(core) {
     return `<!DOCTYPE html><html><head><meta charset="UTF-8"><style>
       html,body,#game{width:100%;height:100%;margin:0;background:#000;overflow:hidden}
       .ejs_virtual_gamepad,.ejs_control_bar,.ejs_menu_bar,.ejs_context_menu,.ejs_loading_box,
@@ -302,25 +299,13 @@
       }
       canvas{width:100%!important;height:100%!important;object-fit:fill!important;display:block!important}
     </style></head><body><div id="game"></div><script>
-      window.EJS_player = '#game';
-      window.EJS_core = ${JSON.stringify(core)};
-      window.EJS_pathtodata = ${JSON.stringify(EJS_DATA)};
-      window.EJS_startOnLoaded = true;
-      window.EJS_volume = 0;
-      window.EJS_AdTimer = 0;
-      window.EJS_VirtualGamepadSettings = false;
-      window.EJS_defaultOptions = {
-        'mgba_frameskip': 'auto',
-        'mgba_frameskip_threshold': '33',
-        'gambatte_dark_filter_level': '0',
-        'frameskip': 'auto'
-      };
-      ${nameLine}
-      ${romLine}
+      let booted = false;
+      let blobUrl = null;
 
       const ejsBtnIndex = {
         B: 0, SELECT: 2, START: 3, UP: 4, DOWN: 5, LEFT: 6, RIGHT: 7, A: 8, L: 10, R: 11
       };
+
       const keyCodes = {
         UP:     { key: 'ArrowUp',    code: 'ArrowUp',    keyCode: 38 },
         DOWN:   { key: 'ArrowDown',  code: 'ArrowDown',  keyCode: 40 },
@@ -334,42 +319,97 @@
         R:      { key: 'e',          code: 'KeyE',       keyCode: 69 }
       };
 
+      function bootRom(name, buffer) {
+        if (booted) return;
+        booted = true;
+
+        if (blobUrl) URL.revokeObjectURL(blobUrl);
+        // Create Blob URL inside the iframe so it shares the iframe's exact origin/context
+        const blob = new Blob([buffer], { type: 'application/octet-stream' });
+        blobUrl = URL.createObjectURL(blob);
+
+        window.EJS_player = '#game';
+        window.EJS_core = ${JSON.stringify(core)};
+        window.EJS_pathtodata = ${JSON.stringify(EJS_DATA)};
+        window.EJS_gameUrl = blobUrl;
+        window.EJS_gameName = name || 'rom';
+        window.EJS_startOnLoaded = true;
+        window.EJS_volume = 0;
+        window.EJS_AdTimer = 0;
+        window.EJS_VirtualGamepadSettings = false;
+        window.EJS_defaultOptions = {
+          'mgba_frameskip': 'auto',
+          'mgba_frameskip_threshold': '33',
+          'gambatte_dark_filter_level': '0',
+          'frameskip': 'auto'
+        };
+
+        const s = document.createElement('script');
+        s.src = ${JSON.stringify(EJS_DATA + 'loader.js')};
+        document.body.appendChild(s);
+
+        setInterval(() => {
+          try {
+            const gm = window.EJS_emulator?.gameManager;
+            if (gm && typeof gm.setVolume === 'function') gm.setVolume(0);
+            document.querySelectorAll('audio,video').forEach(el => { el.muted = true; el.volume = 0; });
+          } catch (_) {}
+        }, 500);
+      }
+
       window.addEventListener('message', (e) => {
         const msg = e.data;
-        if (!msg || msg.source !== 'duallink' || msg.type !== 'input') return;
-        const idx = ejsBtnIndex[msg.button];
-        const gm = window.EJS_emulator?.gameManager;
-        if (gm && typeof gm.simulateInput === 'function' && idx !== undefined) {
-          gm.simulateInput(0, idx, msg.pressed ? 1 : 0);
+        if (!msg || msg.source !== 'duallink') return;
+
+        if (msg.type === 'load' && msg.buffer) {
+          bootRom(msg.name, msg.buffer);
           return;
         }
-        const spec = keyCodes[msg.button];
-        if (!spec) return;
-        const canvas = document.querySelector('canvas');
-        const ev = new KeyboardEvent(msg.pressed ? 'keydown' : 'keyup', {
-          key: spec.key, code: spec.code, keyCode: spec.keyCode, which: spec.keyCode, bubbles: true
-        });
-        (canvas || window).dispatchEvent(ev);
-        document.dispatchEvent(ev);
+
+        if (msg.type === 'input') {
+          const idx = ejsBtnIndex[msg.button];
+          const gm = window.EJS_emulator?.gameManager;
+          if (gm && typeof gm.simulateInput === 'function' && idx !== undefined) {
+            gm.simulateInput(0, idx, msg.pressed ? 1 : 0);
+            return;
+          }
+          const spec = keyCodes[msg.button];
+          if (!spec) return;
+          const canvas = document.querySelector('canvas');
+          const ev = new KeyboardEvent(msg.pressed ? 'keydown' : 'keyup', {
+            key: spec.key, code: spec.code, keyCode: spec.keyCode, which: spec.keyCode, bubbles: true
+          });
+          (canvas || window).dispatchEvent(ev);
+          document.dispatchEvent(ev);
+        }
       });
 
-      setInterval(() => {
-        try {
-          const gm = window.EJS_emulator?.gameManager;
-          if (gm && typeof gm.setVolume === 'function') gm.setVolume(0);
-          document.querySelectorAll('audio,video').forEach(el => { el.muted = true; el.volume = 0; });
-        } catch (_) {}
-      }, 500);
-    <\/script><script src="${EJS_DATA}loader.js"><\/script></body></html>`;
+      parent.postMessage({ source: 'duallink-frame', ready: true, core: ${JSON.stringify(core)} }, '*');
+    <\/script></body></html>`;
   }
 
+  const pendingRom = { gb: null, gba: null };
+
   function mountBuffer(slot, core, name, buffer) {
-    if (blobUrls[slot]) URL.revokeObjectURL(blobUrls[slot]);
-    const url = buffer ? URL.createObjectURL(new Blob([buffer], { type: 'application/octet-stream' })) : null;
-    blobUrls[slot] = url;
     const target = slot === 'gb' ? iframeGb : iframeGba;
-    target.srcdoc = buildFrameDoc(core, url, name || '');
+    pendingRom[slot] = buffer ? { name, buffer } : null;
+    target.srcdoc = buildHostDoc(core);
   }
+
+  window.addEventListener('message', (e) => {
+    const msg = e.data;
+    if (!msg || msg.source !== 'duallink-frame' || !msg.ready) return;
+    if (e.source === iframeGb.contentWindow && pendingRom.gb) {
+      const { name, buffer } = pendingRom.gb;
+      const copy = buffer.slice(0);
+      iframeGb.contentWindow.postMessage({ source: 'duallink', type: 'load', name, buffer: copy }, '*', [copy]);
+    }
+    if (e.source === iframeGba.contentWindow && pendingRom.gba) {
+      const { name, buffer } = pendingRom.gba;
+      const copy = buffer.slice(0);
+      iframeGba.contentWindow.postMessage({ source: 'duallink', type: 'load', name, buffer: copy }, '*', [copy]);
+    }
+  });
 
   async function init() {
     const savedGb = await loadRomFromDb('gb');

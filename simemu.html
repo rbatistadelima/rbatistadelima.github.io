@@ -3,13 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>DualLink Lite</title>
+<title>DualLink Pure JS</title>
 <style>
   *{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-user-select:none}
   html,body{width:100vw;height:100vh;overflow:hidden;background:#000;color:#fff;font-family:monospace}
   #stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#000}
   .pane{position:relative;flex:0 0 auto;background:#000;overflow:hidden}
-  .pane iframe{width:100%;height:100%;border:0;display:block;background:#000}
+  .pane canvas,.pane iframe{width:100%;height:100%;border:0;display:block;background:#000;image-rendering:pixelated;image-rendering:crisp-edges}
   #top{position:fixed;top:6px;left:50%;transform:translateX(-50%);display:flex;gap:6px;z-index:20}
   .tbtn{background:rgba(0,0,0,.85);color:#fff;border:1px solid #666;padding:4px 9px;font:inherit;font-size:10px;cursor:pointer}
   #pad{position:fixed;bottom:8px;left:50%;transform:translateX(-50%);width:min(98vw,600px);display:flex;align-items:flex-end;justify-content:space-between;gap:4px;pointer-events:none;z-index:20}
@@ -24,8 +24,8 @@
 </head>
 <body>
 <div id="stage">
-  <div id="p-gb" class="pane"><iframe id="f-gb"></iframe></div>
-  <div id="p-gba" class="pane"><iframe id="f-gba"></iframe></div>
+  <div id="p-gb" class="pane"><canvas id="c-gb" width="160" height="144"></canvas></div>
+  <div id="p-gba" class="pane"><canvas id="c-gba" width="240" height="160"></canvas></div>
 </div>
 
 <div id="top">
@@ -67,16 +67,20 @@
 
 <script>
 (() => {
-  const EJS = 'https://cdn.emulatorjs.org/stable/data/';
   const pGb = document.getElementById('p-gb');
   const pGba = document.getElementById('p-gba');
-  const fGb = document.getElementById('f-gb');
-  const fGba = document.getElementById('f-gba');
+  const cGb = document.getElementById('c-gb');
+  const cGba = document.getElementById('c-gba');
+  const xGb = cGb.getContext('2d', { alpha: false });
+  const xGba = cGba.getContext('2d', { alpha: false });
   const sGb = document.getElementById('s-gb');
   const sGba = document.getElementById('s-gba');
-  const sim = { gb: true, gba: true };
-  const urls = { gb: null, gba: null, htmlGb: null, htmlGba: null };
 
+  const sim = { gb: true, gba: true };
+  const input = { UP:0, DOWN:0, LEFT:0, RIGHT:0, A:0, B:0, START:0, SELECT:0, L:0, R:0 };
+  const cores = { gb: null, gba: null };
+
+  // Equal-height side-by-side layout filling viewport width with no stretching
   function fit() {
     const vw = innerWidth, vh = innerHeight;
     const arGb = 160 / 144, arGba = 240 / 160;
@@ -90,55 +94,74 @@
   sGb.onclick = () => { sim.gb = !sim.gb; sGb.classList.toggle('on', sim.gb); };
   sGba.onclick = () => { sim.gba = !sim.gba; sGba.classList.toggle('on', sim.gba); };
 
-  function mount(slot, core, file) {
-    const hKey = slot === 'gb' ? 'htmlGb' : 'htmlGba';
-    if (urls[slot]) URL.revokeObjectURL(urls[slot]);
-    if (urls[hKey]) URL.revokeObjectURL(urls[hKey]);
-    const romUrl = URL.createObjectURL(file);
-    urls[slot] = romUrl;
-
-    const doc = `<!DOCTYPE html><html><head><meta charset="UTF-8"><style>
-      html,body,#g{width:100%;height:100%;margin:0;background:#000;overflow:hidden}
-      .ejs_virtual_gamepad,.ejs_control_bar,.ejs_menu_bar,.ejs_context_menu,.ejs_loading_box,[class*="gamepad"],[class*="virtual"],[class*="menu_button"]{display:none!important}
-      canvas{width:100%!important;height:100%!important;object-fit:fill!important;display:block!important}
-    </style></head><body><div id="g"></div><script>
-      window.EJS_player='#g';
-      window.EJS_core=${JSON.stringify(core)};
-      window.EJS_pathtodata=${JSON.stringify(EJS)};
-      window.EJS_gameUrl=${JSON.stringify(romUrl)};
-      window.EJS_gameName=${JSON.stringify(file.name || 'rom')};
-      window.EJS_startOnLoaded=true;
-      window.EJS_volume=0;
-      window.EJS_AdTimer=0;
-      window.EJS_VirtualGamepadSettings=false;
-      window.EJS_defaultOptions={frameskip:'auto',mgba_frameskip:'auto',mgba_frameskip_threshold:'33'};
-      const idxMap={B:0,SELECT:2,START:3,UP:4,DOWN:5,LEFT:6,RIGHT:7,A:8,L:10,R:11};
-      addEventListener('message',e=>{
-        const m=e.data;if(!m||!m.b)return;
-        const gm=window.EJS_emulator&&window.EJS_emulator.gameManager;
-        if(gm&&gm.simulateInput&&idxMap[m.b]!==undefined)gm.simulateInput(0,idxMap[m.b],m.p?1:0);
-      });
-    <\/script><script src="${EJS}loader.js"><\/script></body></html>`;
-
-    const htmlUrl = URL.createObjectURL(new Blob([doc], { type: 'text/html' }));
-    urls[hKey] = htmlUrl;
-    (slot === 'gb' ? fGb : fGba).src = htmlUrl;
+  // Minimal ROM status draw until pure-JS CPU/PPU cores are attached
+  function drawStatus(ctx, w, h, label, meta) {
+    ctx.fillStyle = '#080808';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 9px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(label, w / 2, h / 2 - 8);
+    if (meta) {
+      ctx.fillStyle = '#9bbc0f';
+      ctx.font = '8px monospace';
+      ctx.fillText(meta, w / 2, h / 2 + 6);
+    }
   }
+
+  function readAscii(u8, s, e) {
+    let r = '';
+    for (let i = s; i < e && i < u8.length; i++) {
+      const c = u8[i];
+      if (!c) break;
+      if (c >= 32 && c <= 126) r += String.fromCharCode(c);
+    }
+    return r.trim() || 'ROM';
+  }
+
+  // Hook points for pure-JS cores (e.g., jsGB / GameBoy-Online for GB, IodineGBA for GBA)
+  async function loadRom(slot, file) {
+    const buf = await file.arrayBuffer();
+    const u8 = new Uint8Array(buf);
+    if (slot === 'gb') {
+      const title = readAscii(u8, 0x0134, 0x0143);
+      drawStatus(xGb, 160, 144, 'GB READY (JS)', title);
+      if (cores.gb?.load) cores.gb.load(u8, cGb);
+      else window.dispatchEvent(new CustomEvent('duallink:gb', { detail: { bytes: u8, canvas: cGb, title } }));
+    } else {
+      const title = readAscii(u8, 0xA0, 0xAC);
+      drawStatus(xGba, 240, 160, 'GBA READY (JS)', title);
+      if (cores.gba?.load) cores.gba.load(u8, cGba);
+      else window.dispatchEvent(new CustomEvent('duallink:gba', { detail: { bytes: u8, canvas: cGba, title } }));
+    }
+  }
+
+  drawStatus(xGb, 160, 144, 'GB', 'LOAD .GB');
+  drawStatus(xGba, 240, 160, 'GBA', 'LOAD .GBA');
 
   document.getElementById('o-gb').onclick = () => document.getElementById('in-gb').click();
   document.getElementById('o-gba').onclick = () => document.getElementById('in-gba').click();
-  document.getElementById('in-gb').onchange = e => { if (e.target.files[0]) mount('gb', 'gambatte', e.target.files[0]); };
-  document.getElementById('in-gba').onchange = e => { if (e.target.files[0]) mount('gba', 'mgba', e.target.files[0]); };
+  document.getElementById('in-gb').onchange = e => { if (e.target.files[0]) loadRom('gb', e.target.files[0]); };
+  document.getElementById('in-gba').onchange = e => { if (e.target.files[0]) loadRom('gba', e.target.files[0]); };
 
   function send(b, p) {
+    input[b] = p ? 1 : 0;
     const el = document.querySelector(`[data-b="${b}"]`);
     if (el) el.classList.toggle('on', p);
-    const msg = { b, p };
-    if (sim.gb && fGb.contentWindow) fGb.contentWindow.postMessage(msg, '*');
-    if (sim.gba && fGba.contentWindow) fGba.contentWindow.postMessage(msg, '*');
+    if (sim.gb) cores.gb?.setButton?.(b, p);
+    if (sim.gba) cores.gba?.setButton?.(b, p);
+    window.dispatchEvent(new CustomEvent('duallink:input', {
+      detail: { button: b, pressed: p, gb: sim.gb, gba: sim.gba }
+    }));
   }
 
-  const km = {ArrowUp:'UP',KeyW:'UP',ArrowDown:'DOWN',KeyS:'DOWN',ArrowLeft:'LEFT',KeyA:'LEFT',ArrowRight:'RIGHT',KeyD:'RIGHT',KeyZ:'A',KeyJ:'A',KeyX:'B',KeyK:'B',Enter:'START',ShiftLeft:'SELECT',ShiftRight:'SELECT',KeyQ:'L',KeyE:'R'};
+  const km = {
+    ArrowUp:'UP', KeyW:'UP', ArrowDown:'DOWN', KeyS:'DOWN',
+    ArrowLeft:'LEFT', KeyA:'LEFT', ArrowRight:'RIGHT', KeyD:'RIGHT',
+    KeyZ:'A', KeyJ:'A', KeyX:'B', KeyK:'B',
+    Enter:'START', ShiftLeft:'SELECT', ShiftRight:'SELECT',
+    KeyQ:'L', KeyE:'R'
+  };
   addEventListener('keydown', e => { const b = km[e.code]; if (b && !e.repeat) { e.preventDefault(); send(b, true); } });
   addEventListener('keyup', e => { const b = km[e.code]; if (b) { e.preventDefault(); send(b, false); } });
 
@@ -148,6 +171,9 @@
     el.addEventListener('pointerup', e => { e.preventDefault(); send(b, false); });
     el.addEventListener('pointercancel', () => send(b, false));
   });
+
+  // Expose core attachment API
+  window.DualLink = { cores, input, sim, cGb, cGba };
 })();
 </script>
 </body>

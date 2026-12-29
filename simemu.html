@@ -3,474 +3,150 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>DualLink — Dual Emulator</title>
+<title>DualLink Lite</title>
 <style>
-  * {
-    box-sizing: border-box;
-    margin: 0;
-    padding: 0;
-    user-select: none;
-    -webkit-user-select: none;
-  }
-
-  html, body {
-    width: 100vw;
-    height: 100vh;
-    overflow: hidden;
-    background: #000;
-    color: #fff;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  }
-
-  #stage {
-    position: fixed;
-    inset: 0;
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    justify-content: center;
-    background: #000;
-  }
-
-  .emu-pane {
-    position: relative;
-    flex: 0 0 auto;
-    height: 100%;
-    overflow: hidden;
-    background: #000;
-  }
-
-  .emu-pane iframe {
-    width: 100%;
-    height: 100%;
-    border: 0;
-    display: block;
-    background: #000;
-  }
-
-  #top-bar {
-    position: fixed;
-    top: 8px;
-    left: 50%;
-    transform: translateX(-50%);
-    display: flex;
-    gap: 6px;
-    z-index: 20;
-  }
-
-  .file-btn {
-    background: rgba(0, 0, 0, 0.85);
-    color: #fff;
-    border: 1px solid rgba(255, 255, 255, 0.35);
-    padding: 4px 10px;
-    font: inherit;
-    font-size: 11px;
-    text-transform: uppercase;
-    cursor: pointer;
-  }
-
-  .file-btn:active {
-    background: #fff;
-    color: #000;
-  }
-
-  #controller {
-    position: fixed;
-    bottom: 10px;
-    left: 50%;
-    transform: translateX(-50%);
-    width: min(98vw, 640px);
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 6px;
-    pointer-events: none;
-    z-index: 20;
-  }
-
-  .group {
-    pointer-events: auto;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-  }
-
-  .center-stack {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .sim-grid {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-  }
-
-  .sim-row {
-    display: flex;
-    justify-content: center;
-    gap: 6px;
-  }
-
-  .dpad {
-    display: grid;
-    grid-template-columns: repeat(3, 34px);
-    grid-template-rows: repeat(3, 34px);
-    gap: 2px;
-  }
-
-  .row {
-    display: flex;
-    gap: 4px;
-    flex-wrap: wrap;
-    justify-content: center;
-  }
-
-  .btn {
-    min-width: 36px;
-    height: 36px;
-    padding: 0 7px;
-    background: rgba(0, 0, 0, 0.85);
-    border: 1px solid rgba(255, 255, 255, 0.4);
-    color: #fff;
-    font: inherit;
-    font-size: 10px;
-    font-weight: 700;
-    cursor: pointer;
-    touch-action: none;
-  }
-
-  .btn.pressed,
-  .btn.sim-on {
-    background: #fff;
-    color: #000;
-    border-color: #fff;
-  }
-
-  .up { grid-column: 2; grid-row: 1; }
-  .left { grid-column: 1; grid-row: 2; }
-  .right { grid-column: 3; grid-row: 2; }
-  .down { grid-column: 2; grid-row: 3; }
-
-  input[type="file"] { display: none; }
+  *{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-user-select:none}
+  html,body{width:100vw;height:100vh;overflow:hidden;background:#000;color:#fff;font-family:monospace}
+  #stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#000}
+  .pane{position:relative;flex:0 0 auto;background:#000;overflow:hidden}
+  .pane iframe{width:100%;height:100%;border:0;display:block;background:#000}
+  #top{position:fixed;top:6px;left:50%;transform:translateX(-50%);display:flex;gap:6px;z-index:20}
+  .tbtn{background:rgba(0,0,0,.85);color:#fff;border:1px solid #666;padding:4px 9px;font:inherit;font-size:10px;cursor:pointer}
+  #pad{position:fixed;bottom:8px;left:50%;transform:translateX(-50%);width:min(98vw,600px);display:flex;align-items:flex-end;justify-content:space-between;gap:4px;pointer-events:none;z-index:20}
+  .grp{pointer-events:auto;display:flex;flex-direction:column;align-items:center;gap:4px}
+  .dpad{display:grid;grid-template-columns:repeat(3,34px);grid-template-rows:repeat(3,34px);gap:2px}
+  .row{display:flex;gap:4px;justify-content:center}
+  .btn{min-width:34px;height:34px;padding:0 6px;background:rgba(0,0,0,.85);border:1px solid #777;color:#fff;font:inherit;font-size:10px;font-weight:700;cursor:pointer;touch-action:none}
+  .btn.on{background:#fff;color:#000;border-color:#fff}
+  .u{grid-column:2;grid-row:1}.l{grid-column:1;grid-row:2}.r{grid-column:3;grid-row:2}.d{grid-column:2;grid-row:3}
+  input[type=file]{display:none}
 </style>
 </head>
 <body>
-
 <div id="stage">
-  <div id="pane-gb" class="emu-pane"><iframe id="iframe-gb"></iframe></div>
-  <div id="pane-gba" class="emu-pane"><iframe id="iframe-gba"></iframe></div>
+  <div id="p-gb" class="pane"><iframe id="f-gb"></iframe></div>
+  <div id="p-gba" class="pane"><iframe id="f-gba"></iframe></div>
 </div>
 
-<div id="top-bar">
-  <button class="file-btn" id="open-gb">GB ROM</button>
-  <button class="file-btn" id="open-gba">GBA ROM</button>
-  <button class="file-btn" id="clear-cache">Clear Cache</button>
+<div id="top">
+  <button class="tbtn" id="o-gb">GB ROM</button>
+  <button class="tbtn" id="o-gba">GBA ROM</button>
 </div>
 
-<div id="controller">
-  <div class="group">
-    <button class="btn" data-btn="L">L</button>
+<div id="pad">
+  <div class="grp">
+    <button class="btn" data-b="L">L</button>
     <div class="dpad">
-      <button class="btn up" data-btn="UP">▲</button>
-      <button class="btn left" data-btn="LEFT">◀</button>
-      <button class="btn right" data-btn="RIGHT">▶</button>
-      <button class="btn down" data-btn="DOWN">▼</button>
+      <button class="btn u" data-b="UP">▲</button>
+      <button class="btn l" data-b="LEFT">◀</button>
+      <button class="btn r" data-b="RIGHT">▶</button>
+      <button class="btn d" data-b="DOWN">▼</button>
     </div>
   </div>
 
-  <div class="group center-stack">
-    <div class="sim-grid">
-      <div class="sim-row">
-        <button class="btn sim-on" id="sim-gb" type="button">GB SIM</button>
-      </div>
-      <div class="sim-row">
-        <button class="btn sim-on" id="sim-gba" type="button">GBA SIM</button>
-      </div>
-    </div>
+  <div class="grp">
+    <div class="row"><button class="btn on" id="s-gb">GB SIM</button></div>
+    <div class="row"><button class="btn on" id="s-gba">GBA SIM</button></div>
     <div class="row">
-      <button class="btn" data-btn="SELECT">SEL</button>
-      <button class="btn" data-btn="START">START</button>
+      <button class="btn" data-b="SELECT">SEL</button>
+      <button class="btn" data-b="START">START</button>
     </div>
   </div>
 
-  <div class="group">
-    <button class="btn" data-btn="R">R</button>
+  <div class="grp">
+    <button class="btn" data-b="R">R</button>
     <div class="row">
-      <button class="btn" data-btn="B">B</button>
-      <button class="btn" data-btn="A">A</button>
+      <button class="btn" data-b="B">B</button>
+      <button class="btn" data-b="A">A</button>
     </div>
   </div>
 </div>
 
-<input id="file-gb" type="file" accept=".gb,.gbc">
-<input id="file-gba" type="file" accept=".gba">
+<input id="in-gb" type="file" accept=".gb,.gbc">
+<input id="in-gba" type="file" accept=".gba">
 
 <script>
 (() => {
-  const EJS_DATA = 'https://cdn.emulatorjs.org/stable/data/';
-  const paneGb = document.getElementById('pane-gb');
-  const paneGba = document.getElementById('pane-gba');
-  const iframeGb = document.getElementById('iframe-gb');
-  const iframeGba = document.getElementById('iframe-gba');
-  const fileGb = document.getElementById('file-gb');
-  const fileGba = document.getElementById('file-gba');
-  const simGbBtn = document.getElementById('sim-gb');
-  const simGbaBtn = document.getElementById('sim-gba');
+  const EJS = 'https://cdn.emulatorjs.org/stable/data/';
+  const pGb = document.getElementById('p-gb');
+  const pGba = document.getElementById('p-gba');
+  const fGb = document.getElementById('f-gb');
+  const fGba = document.getElementById('f-gba');
+  const sGb = document.getElementById('s-gb');
+  const sGba = document.getElementById('s-gba');
+  const sim = { gb: true, gba: true };
+  const urls = { gb: null, gba: null, htmlGb: null, htmlGba: null };
 
-  const simTargets = { gb: true, gba: true };
-
-  // IndexedDB ROM storage
-  function openRomDb() {
-    return new Promise((resolve, reject) => {
-      const req = indexedDB.open('duallink_roms', 1);
-      req.onupgradeneeded = () => req.result.createObjectStore('roms');
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
-    });
+  function fit() {
+    const vw = innerWidth, vh = innerHeight;
+    const arGb = 160 / 144, arGba = 240 / 160;
+    const h = Math.min(vh, vw / (arGb + arGba));
+    const fh = h * (vw / ((h * arGb) + (h * arGba)));
+    pGb.style.width = `${fh * arGb}px`; pGb.style.height = `${fh}px`;
+    pGba.style.width = `${fh * arGba}px`; pGba.style.height = `${fh}px`;
   }
+  fit(); addEventListener('resize', fit);
 
-  async function saveRomToDb(slot, name, buffer) {
-    try {
-      const db = await openRomDb();
-      const tx = db.transaction('roms', 'readwrite');
-      tx.objectStore('roms').put({ name, buffer }, slot);
-    } catch (_) {}
-  }
+  sGb.onclick = () => { sim.gb = !sim.gb; sGb.classList.toggle('on', sim.gb); };
+  sGba.onclick = () => { sim.gba = !sim.gba; sGba.classList.toggle('on', sim.gba); };
 
-  async function loadRomFromDb(slot) {
-    try {
-      const db = await openRomDb();
-      return await new Promise((resolve) => {
-        const tx = db.transaction('roms', 'readonly');
-        const req = tx.objectStore('roms').get(slot);
-        req.onsuccess = () => resolve(req.result || null);
-        req.onerror = () => resolve(null);
-      });
-    } catch (_) {
-      return null;
-    }
-  }
+  function mount(slot, core, file) {
+    const hKey = slot === 'gb' ? 'htmlGb' : 'htmlGba';
+    if (urls[slot]) URL.revokeObjectURL(urls[slot]);
+    if (urls[hKey]) URL.revokeObjectURL(urls[hKey]);
+    const romUrl = URL.createObjectURL(file);
+    urls[slot] = romUrl;
 
-  async function clearRomDb() {
-    try {
-      const db = await openRomDb();
-      const tx = db.transaction('roms', 'readwrite');
-      tx.objectStore('roms').clear();
-    } catch (_) {}
-  }
-
-  function syncSimButtons() {
-    simGbBtn.classList.toggle('sim-on', simTargets.gb);
-    simGbaBtn.classList.toggle('sim-on', simTargets.gba);
-  }
-  syncSimButtons();
-
-  simGbBtn.addEventListener('click', () => { simTargets.gb = !simTargets.gb; syncSimButtons(); });
-  simGbaBtn.addEventListener('click', () => { simTargets.gba = !simTargets.gba; syncSimButtons(); });
-
-  function layoutScreens() {
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
-    const arGb = 160 / 144;
-    const arGba = 240 / 160;
-    const maxHByWidth = vw / (arGb + arGba);
-    const h = Math.min(vh, maxHByWidth);
-    const finalH = h * (vw / ((h * arGb) + (h * arGba)));
-
-    paneGb.style.width = `${finalH * arGb}px`;
-    paneGb.style.height = `${finalH}px`;
-    paneGba.style.width = `${finalH * arGba}px`;
-    paneGba.style.height = `${finalH}px`;
-  }
-  layoutScreens();
-  window.addEventListener('resize', layoutScreens);
-
-  function buildHostDoc(core) {
-    return `<!DOCTYPE html><html><head><meta charset="UTF-8"><style>
-      html,body,#game{width:100%;height:100%;margin:0;background:#000;overflow:hidden}
-      .ejs_virtual_gamepad,.ejs_control_bar,.ejs_menu_bar,.ejs_context_menu,.ejs_loading_box,
-      [class*="gamepad"],[class*="virtual"],[class*="menu_button"]{
-        display:none!important;visibility:hidden!important;pointer-events:none!important;
-      }
+    const doc = `<!DOCTYPE html><html><head><meta charset="UTF-8"><style>
+      html,body,#g{width:100%;height:100%;margin:0;background:#000;overflow:hidden}
+      .ejs_virtual_gamepad,.ejs_control_bar,.ejs_menu_bar,.ejs_context_menu,.ejs_loading_box,[class*="gamepad"],[class*="virtual"],[class*="menu_button"]{display:none!important}
       canvas{width:100%!important;height:100%!important;object-fit:fill!important;display:block!important}
-    </style></head><body><div id="game"></div><script>
-      let booted = false;
-      let blobUrl = null;
-
-      const ejsBtnIndex = {
-        B: 0, SELECT: 2, START: 3, UP: 4, DOWN: 5, LEFT: 6, RIGHT: 7, A: 8, L: 10, R: 11
-      };
-
-      const keyCodes = {
-        UP:     { key: 'ArrowUp',    code: 'ArrowUp',    keyCode: 38 },
-        DOWN:   { key: 'ArrowDown',  code: 'ArrowDown',  keyCode: 40 },
-        LEFT:   { key: 'ArrowLeft',  code: 'ArrowLeft',  keyCode: 37 },
-        RIGHT:  { key: 'ArrowRight', code: 'ArrowRight', keyCode: 39 },
-        A:      { key: 'z',          code: 'KeyZ',       keyCode: 90 },
-        B:      { key: 'x',          code: 'KeyX',       keyCode: 88 },
-        START:  { key: 'Enter',      code: 'Enter',      keyCode: 13 },
-        SELECT: { key: 'Shift',      code: 'ShiftLeft',  keyCode: 16 },
-        L:      { key: 'q',          code: 'KeyQ',       keyCode: 81 },
-        R:      { key: 'e',          code: 'KeyE',       keyCode: 69 }
-      };
-
-      function bootRom(name, buffer) {
-        if (booted) return;
-        booted = true;
-
-        if (blobUrl) URL.revokeObjectURL(blobUrl);
-        // Create Blob URL inside the iframe so it shares the iframe's exact origin/context
-        const blob = new Blob([buffer], { type: 'application/octet-stream' });
-        blobUrl = URL.createObjectURL(blob);
-
-        window.EJS_player = '#game';
-        window.EJS_core = ${JSON.stringify(core)};
-        window.EJS_pathtodata = ${JSON.stringify(EJS_DATA)};
-        window.EJS_gameUrl = blobUrl;
-        window.EJS_gameName = name || 'rom';
-        window.EJS_startOnLoaded = true;
-        window.EJS_volume = 0;
-        window.EJS_AdTimer = 0;
-        window.EJS_VirtualGamepadSettings = false;
-        window.EJS_defaultOptions = {
-          'mgba_frameskip': 'auto',
-          'mgba_frameskip_threshold': '33',
-          'gambatte_dark_filter_level': '0',
-          'frameskip': 'auto'
-        };
-
-        const s = document.createElement('script');
-        s.src = ${JSON.stringify(EJS_DATA + 'loader.js')};
-        document.body.appendChild(s);
-
-        setInterval(() => {
-          try {
-            const gm = window.EJS_emulator?.gameManager;
-            if (gm && typeof gm.setVolume === 'function') gm.setVolume(0);
-            document.querySelectorAll('audio,video').forEach(el => { el.muted = true; el.volume = 0; });
-          } catch (_) {}
-        }, 500);
-      }
-
-      window.addEventListener('message', (e) => {
-        const msg = e.data;
-        if (!msg || msg.source !== 'duallink') return;
-
-        if (msg.type === 'load' && msg.buffer) {
-          bootRom(msg.name, msg.buffer);
-          return;
-        }
-
-        if (msg.type === 'input') {
-          const idx = ejsBtnIndex[msg.button];
-          const gm = window.EJS_emulator?.gameManager;
-          if (gm && typeof gm.simulateInput === 'function' && idx !== undefined) {
-            gm.simulateInput(0, idx, msg.pressed ? 1 : 0);
-            return;
-          }
-          const spec = keyCodes[msg.button];
-          if (!spec) return;
-          const canvas = document.querySelector('canvas');
-          const ev = new KeyboardEvent(msg.pressed ? 'keydown' : 'keyup', {
-            key: spec.key, code: spec.code, keyCode: spec.keyCode, which: spec.keyCode, bubbles: true
-          });
-          (canvas || window).dispatchEvent(ev);
-          document.dispatchEvent(ev);
-        }
+    </style></head><body><div id="g"></div><script>
+      window.EJS_player='#g';
+      window.EJS_core=${JSON.stringify(core)};
+      window.EJS_pathtodata=${JSON.stringify(EJS)};
+      window.EJS_gameUrl=${JSON.stringify(romUrl)};
+      window.EJS_gameName=${JSON.stringify(file.name || 'rom')};
+      window.EJS_startOnLoaded=true;
+      window.EJS_volume=0;
+      window.EJS_AdTimer=0;
+      window.EJS_VirtualGamepadSettings=false;
+      window.EJS_defaultOptions={frameskip:'auto',mgba_frameskip:'auto',mgba_frameskip_threshold:'33'};
+      const idxMap={B:0,SELECT:2,START:3,UP:4,DOWN:5,LEFT:6,RIGHT:7,A:8,L:10,R:11};
+      addEventListener('message',e=>{
+        const m=e.data;if(!m||!m.b)return;
+        const gm=window.EJS_emulator&&window.EJS_emulator.gameManager;
+        if(gm&&gm.simulateInput&&idxMap[m.b]!==undefined)gm.simulateInput(0,idxMap[m.b],m.p?1:0);
       });
+    <\/script><script src="${EJS}loader.js"><\/script></body></html>`;
 
-      parent.postMessage({ source: 'duallink-frame', ready: true, core: ${JSON.stringify(core)} }, '*');
-    <\/script></body></html>`;
+    const htmlUrl = URL.createObjectURL(new Blob([doc], { type: 'text/html' }));
+    urls[hKey] = htmlUrl;
+    (slot === 'gb' ? fGb : fGba).src = htmlUrl;
   }
 
-  const pendingRom = { gb: null, gba: null };
+  document.getElementById('o-gb').onclick = () => document.getElementById('in-gb').click();
+  document.getElementById('o-gba').onclick = () => document.getElementById('in-gba').click();
+  document.getElementById('in-gb').onchange = e => { if (e.target.files[0]) mount('gb', 'gambatte', e.target.files[0]); };
+  document.getElementById('in-gba').onchange = e => { if (e.target.files[0]) mount('gba', 'mgba', e.target.files[0]); };
 
-  function mountBuffer(slot, core, name, buffer) {
-    const target = slot === 'gb' ? iframeGb : iframeGba;
-    pendingRom[slot] = buffer ? { name, buffer } : null;
-    target.srcdoc = buildHostDoc(core);
+  function send(b, p) {
+    const el = document.querySelector(`[data-b="${b}"]`);
+    if (el) el.classList.toggle('on', p);
+    const msg = { b, p };
+    if (sim.gb && fGb.contentWindow) fGb.contentWindow.postMessage(msg, '*');
+    if (sim.gba && fGba.contentWindow) fGba.contentWindow.postMessage(msg, '*');
   }
 
-  window.addEventListener('message', (e) => {
-    const msg = e.data;
-    if (!msg || msg.source !== 'duallink-frame' || !msg.ready) return;
-    if (e.source === iframeGb.contentWindow && pendingRom.gb) {
-      const { name, buffer } = pendingRom.gb;
-      const copy = buffer.slice(0);
-      iframeGb.contentWindow.postMessage({ source: 'duallink', type: 'load', name, buffer: copy }, '*', [copy]);
-    }
-    if (e.source === iframeGba.contentWindow && pendingRom.gba) {
-      const { name, buffer } = pendingRom.gba;
-      const copy = buffer.slice(0);
-      iframeGba.contentWindow.postMessage({ source: 'duallink', type: 'load', name, buffer: copy }, '*', [copy]);
-    }
-  });
+  const km = {ArrowUp:'UP',KeyW:'UP',ArrowDown:'DOWN',KeyS:'DOWN',ArrowLeft:'LEFT',KeyA:'LEFT',ArrowRight:'RIGHT',KeyD:'RIGHT',KeyZ:'A',KeyJ:'A',KeyX:'B',KeyK:'B',Enter:'START',ShiftLeft:'SELECT',ShiftRight:'SELECT',KeyQ:'L',KeyE:'R'};
+  addEventListener('keydown', e => { const b = km[e.code]; if (b && !e.repeat) { e.preventDefault(); send(b, true); } });
+  addEventListener('keyup', e => { const b = km[e.code]; if (b) { e.preventDefault(); send(b, false); } });
 
-  async function init() {
-    const savedGb = await loadRomFromDb('gb');
-    const savedGba = await loadRomFromDb('gba');
-    mountBuffer('gb', 'gambatte', savedGb?.name, savedGb?.buffer || null);
-    mountBuffer('gba', 'mgba', savedGba?.name, savedGba?.buffer || null);
-  }
-  init();
-
-  document.getElementById('open-gb').addEventListener('click', () => fileGb.click());
-  document.getElementById('open-gba').addEventListener('click', () => fileGba.click());
-  document.getElementById('clear-cache').addEventListener('click', async () => {
-    await clearRomDb();
-    mountBuffer('gb', 'gambatte', '', null);
-    mountBuffer('gba', 'mgba', '', null);
-  });
-
-  fileGb.addEventListener('change', async () => {
-    const file = fileGb.files[0];
-    if (!file) return;
-    const buf = await file.arrayBuffer();
-    await saveRomToDb('gb', file.name, buf);
-    mountBuffer('gb', 'gambatte', file.name, buf);
-  });
-
-  fileGba.addEventListener('change', async () => {
-    const file = fileGba.files[0];
-    if (!file) return;
-    const buf = await file.arrayBuffer();
-    await saveRomToDb('gba', file.name, buf);
-    mountBuffer('gba', 'mgba', file.name, buf);
-  });
-
-  function sendInput(button, pressed) {
-    const el = document.querySelector(`[data-btn="${button}"]`);
-    if (el) el.classList.toggle('pressed', pressed);
-    const payload = { source: 'duallink', type: 'input', button, pressed };
-    if (simTargets.gb) iframeGb.contentWindow?.postMessage(payload, '*');
-    if (simTargets.gba) iframeGba.contentWindow?.postMessage(payload, '*');
-  }
-
-  const keys = {
-    ArrowUp: 'UP', KeyW: 'UP', ArrowDown: 'DOWN', KeyS: 'DOWN',
-    ArrowLeft: 'LEFT', KeyA: 'LEFT', ArrowRight: 'RIGHT', KeyD: 'RIGHT',
-    KeyZ: 'A', KeyJ: 'A', KeyX: 'B', KeyK: 'B',
-    Enter: 'START', ShiftLeft: 'SELECT', ShiftRight: 'SELECT',
-    KeyQ: 'L', KeyE: 'R'
-  };
-  window.addEventListener('keydown', e => { const b = keys[e.code]; if (b && !e.repeat) { e.preventDefault(); sendInput(b, true); } });
-  window.addEventListener('keyup', e => { const b = keys[e.code]; if (b) { e.preventDefault(); sendInput(b, false); } });
-
-  document.querySelectorAll('[data-btn]').forEach(el => {
-    const b = el.dataset.btn;
-    el.addEventListener('pointerdown', e => {
-      e.preventDefault();
-      window.focus();
-      el.setPointerCapture(e.pointerId);
-      sendInput(b, true);
-    });
-    el.addEventListener('pointerup', e => { e.preventDefault(); sendInput(b, false); });
-    el.addEventListener('pointercancel', () => sendInput(b, false));
+  document.querySelectorAll('[data-b]').forEach(el => {
+    const b = el.dataset.b;
+    el.addEventListener('pointerdown', e => { e.preventDefault(); el.setPointerCapture(e.pointerId); send(b, true); });
+    el.addEventListener('pointerup', e => { e.preventDefault(); send(b, false); });
+    el.addEventListener('pointercancel', () => send(b, false));
   });
 })();
 </script>

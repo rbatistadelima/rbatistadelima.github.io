@@ -1,0 +1,1384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>SyncBoard — Real-Time Collaborative Whiteboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: #fafafa;
+            color: #111111;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+        }
+        .tool-btn {
+            transition: all 0.12s ease;
+        }
+        .tool-btn:hover:not(.active) {
+            background-color: #f3f4f6;
+        }
+        .tool-btn.active {
+            background-color: #111111;
+            color: #ffffff;
+        }
+        .floating-panel {
+            background: rgba(255, 255, 255, 0.96);
+            backdrop-filter: blur(8px);
+            border: 1px solid #111111;
+            box-shadow: 3px 3px 0px rgba(17, 17, 17, 1);
+        }
+        .floating-panel-subtle {
+            background: rgba(255, 255, 255, 0.96);
+            backdrop-filter: blur(8px);
+            border: 1px solid #d4d4d8;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+        }
+        #inline-editor {
+            position: fixed;
+            z-index: 60;
+            border: 2px solid #111111;
+            border-radius: 6px;
+            padding: 8px;
+            outline: none;
+            resize: none;
+            overflow: hidden;
+            font-family: 'Inter', sans-serif;
+            line-height: 1.35;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.12);
+            background: #ffffff;
+            color: #111111;
+        }
+    </style>
+</head>
+<body class="relative w-full h-full overflow-hidden">
+
+    <!-- Main Interactive Canvas -->
+    <canvas id="board-canvas"></canvas>
+
+    <!-- Inline Text Editor (shown when double-clicking sticky notes, shapes, or text) -->
+    <textarea id="inline-editor" class="hidden" spellcheck="false"></textarea>
+
+    <!-- Top-Left: Brand, Room Switcher & Sync Status -->
+    <header class="fixed top-3 left-3 z-30 flex items-center gap-2 max-w-[calc(100vw-24px)] flex-wrap">
+        <div class="floating-panel rounded-lg px-3 py-1.5 flex items-center gap-2.5">
+            <div class="flex items-center gap-1.5">
+                <svg class="w-4 h-4 text-neutral-900" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="3" width="18" height="18" rx="3"></rect>
+                    <path d="M8 12h8"></path>
+                    <path d="M12 8v8"></path>
+                </svg>
+                <span class="font-bold text-xs tracking-tight uppercase">SyncBoard</span>
+            </div>
+            <div class="h-4 w-px bg-neutral-300"></div>
+            <button id="room-btn" class="flex items-center gap-1 text-xs font-medium text-neutral-700 hover:text-black px-1.5 py-0.5 rounded hover:bg-neutral-100 transition" title="Switch Board Room">
+                <span class="text-neutral-400">#</span>
+                <span id="room-label" class="max-w-[96px] truncate">main</span>
+                <svg class="w-3 h-3 text-neutral-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <div class="h-4 w-px bg-neutral-300"></div>
+            <!-- Live Sync Status Indicator -->
+            <div id="sync-indicator" class="flex items-center gap-1.5 text-[11px] font-medium text-neutral-600" title="Connection Status">
+                <span id="sync-dot" class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+                <span id="sync-text" class="hidden sm:inline">Connecting</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Top-Right: Active Presence & Board Actions -->
+    <div class="fixed top-3 right-3 z-30 flex items-center gap-2">
+        <!-- Collaborator Presence Pill -->
+        <div class="floating-panel-subtle rounded-lg px-2.5 py-1.5 flex items-center gap-2" title="Active Collaborators">
+            <div id="presence-avatars" class="flex -space-x-1.5 items-center"></div>
+            <span id="presence-count" class="text-xs font-semibold text-neutral-800">1</span>
+        </div>
+
+        <!-- Copy Share Link -->
+        <button id="share-btn" class="floating-panel-subtle rounded-lg p-2 hover:bg-neutral-100 transition flex items-center gap-1.5 text-xs font-medium" title="Copy Board Link">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+            <span class="hidden md:inline">Share</span>
+        </button>
+
+        <!-- Export Menu Trigger -->
+        <div class="relative">
+            <button id="menu-btn" class="floating-panel-subtle rounded-lg p-2 hover:bg-neutral-100 transition" title="Board Menu">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg>
+            </button>
+            <div id="menu-dropdown" class="hidden absolute right-0 mt-2 w-48 floating-panel rounded-lg py-1.5 z-50">
+                <button id="export-png-btn" class="w-full text-left px-3 py-2 text-xs font-medium hover:bg-neutral-100 flex items-center gap-2">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+                    Export as PNG
+                </button>
+                <button id="export-json-btn" class="w-full text-left px-3 py-2 text-xs font-medium hover:bg-neutral-100 flex items-center gap-2">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M10 13l-2 2 2 2"/><path d="M14 13l2 2-2 2"/></svg>
+                    Export as JSON
+                </button>
+                <div class="my-1 border-t border-neutral-200"></div>
+                <button id="clear-board-btn" class="w-full text-left px-3 py-2 text-xs font-medium text-red-600 hover:bg-red-50 flex items-center gap-2">
+                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                    Clear Entire Board
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bottom-Center: Main Toolbar -->
+    <nav class="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1 floating-panel rounded-xl p-1.5 max-w-[calc(100vw-16px)] overflow-x-auto">
+        <!-- Select -->
+        <button data-tool="select" class="tool-btn active rounded-lg p-2.5 sm:p-2" title="Select / Move (V)">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 3 7.07 16.97 2.51-7.39 7.39-2.51L3 3z"/><path d="m13 13 6 6"/></svg>
+        </button>
+        <!-- Hand / Pan -->
+        <button data-tool="pan" class="tool-btn rounded-lg p-2.5 sm:p-2" title="Pan / Hand (H or Space)">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v0"/><path d="M14 10V4a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>
+        </button>
+
+        <div class="h-5 w-px bg-neutral-300 mx-0.5"></div>
+
+        <!-- Sticky Note -->
+        <button data-tool="sticky" class="tool-btn rounded-lg p-2.5 sm:p-2" title="Sticky Note (N)">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8Z"/><path d="M15 3v4a2 2 0 0 0 2 2h4"/></svg>
+        </button>
+        <!-- Text -->
+        <button data-tool="text" class="tool-btn rounded-lg p-2.5 sm:p-2" title="Text (T)">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 7 4 4 20 4 20 7"/><line x1="9" y1="20" x2="15" y2="20"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
+        </button>
+        <!-- Shapes -->
+        <button data-tool="rect" class="tool-btn rounded-lg p-2.5 sm:p-2" title="Rectangle (R)">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/></svg>
+        </button>
+        <button data-tool="ellipse" class="tool-btn rounded-lg p-2.5 sm:p-2" title="Ellipse (O)">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="12" rx="9" ry="7"/></svg>
+        </button>
+        <button data-tool="diamond" class="tool-btn rounded-lg p-2.5 sm:p-2" title="Diamond (D)">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 22 12 12 22 2 12"/></svg>
+        </button>
+        <!-- Connector / Arrow -->
+        <button data-tool="arrow" class="tool-btn rounded-lg p-2.5 sm:p-2" title="Arrow / Connector (A)">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="19" x2="19" y2="5"/><polyline points="9 5 19 5 19 15"/></svg>
+        </button>
+        <!-- Freehand Pen -->
+        <button data-tool="pen" class="tool-btn rounded-lg p-2.5 sm:p-2" title="Pen / Draw (P)">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.586 7.586"/><circle cx="11" cy="11" r="2"/></svg>
+        </button>
+
+        <div class="h-5 w-px bg-neutral-300 mx-0.5"></div>
+
+        <!-- Undo / Redo -->
+        <button id="undo-btn" class="tool-btn rounded-lg p-2.5 sm:p-2 disabled:opacity-30" title="Undo (Ctrl+Z)" disabled>
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+        </button>
+        <button id="redo-btn" class="tool-btn rounded-lg p-2.5 sm:p-2 disabled:opacity-30" title="Redo (Ctrl+Y)" disabled>
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 7v6h-6"/><path d="M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7"/></svg>
+        </button>
+    </nav>
+
+    <!-- Bottom-Right: Zoom Controls -->
+    <div class="fixed bottom-4 right-3 z-30 hidden sm:flex items-center gap-0.5 floating-panel-subtle rounded-lg p-1">
+        <button id="zoom-out-btn" class="p-1.5 rounded hover:bg-neutral-100 text-neutral-700" title="Zoom Out">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        </button>
+        <button id="zoom-reset-btn" class="px-2 py-1 text-[11px] font-semibold text-neutral-800 hover:bg-neutral-100 rounded min-w-[46px]" title="Zoom to Fit / Reset">
+            100%
+        </button>
+        <button id="zoom-in-btn" class="p-1.5 rounded hover:bg-neutral-100 text-neutral-700" title="Zoom In">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        </button>
+    </div>
+
+    <!-- Contextual Floating Bar (Color / Stroke / Delete) -->
+    <div id="context-bar" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-30 floating-panel-subtle rounded-lg px-2.5 py-1.5 flex items-center gap-2">
+        <div id="color-swatches" class="flex items-center gap-1.5"></div>
+        <div id="stroke-controls" class="hidden flex items-center gap-1 pl-2 border-l border-neutral-200">
+            <button data-stroke="2" class="stroke-btn px-1.5 py-0.5 rounded text-[11px] font-semibold hover:bg-neutral-100">S</button>
+            <button data-stroke="4" class="stroke-btn px-1.5 py-0.5 rounded text-[11px] font-semibold hover:bg-neutral-100">M</button>
+            <button data-stroke="8" class="stroke-btn px-1.5 py-0.5 rounded text-[11px] font-semibold hover:bg-neutral-100">L</button>
+        </div>
+        <button id="delete-selected-btn" class="hidden pl-2 border-l border-neutral-200 text-red-600 hover:text-red-700 p-1 rounded hover:bg-red-50" title="Delete Selected (Del)">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+        </button>
+    </div>
+
+    <!-- Modal: Switch Room -->
+    <div id="room-modal" class="hidden fixed inset-0 z-50 bg-black/30 backdrop-blur-[2px] flex items-center justify-center p-4">
+        <div class="floating-panel rounded-xl p-5 w-full max-w-xs">
+            <h3 class="text-sm font-bold mb-1">Switch Board Room</h3>
+            <p class="text-xs text-neutral-500 mb-3">Anyone on the same room ID shares this canvas live.</p>
+            <input id="room-input" type="text" placeholder="e.g. main, sprint-1, brainstorm" class="w-full border border-neutral-900 rounded-lg px-3 py-2 text-xs font-medium mb-3 outline-none focus:ring-2 focus:ring-neutral-300">
+            <div class="flex justify-end gap-2">
+                <button id="room-cancel-btn" class="px-3 py-1.5 rounded-lg text-xs font-medium border border-neutral-300 hover:bg-neutral-100">Cancel</button>
+                <button id="room-join-btn" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-neutral-900 text-white hover:bg-neutral-800">Join Room</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Clear Board Confirmation -->
+    <div id="clear-modal" class="hidden fixed inset-0 z-50 bg-black/30 backdrop-blur-[2px] flex items-center justify-center p-4">
+        <div class="floating-panel rounded-xl p-5 w-full max-w-xs">
+            <h3 class="text-sm font-bold mb-1">Clear Entire Board?</h3>
+            <p class="text-xs text-neutral-500 mb-4">This will permanently remove all items for everyone in this room.</p>
+            <div class="flex justify-end gap-2">
+                <button id="clear-cancel-btn" class="px-3 py-1.5 rounded-lg text-xs font-medium border border-neutral-300 hover:bg-neutral-100">Cancel</button>
+                <button id="clear-confirm-btn" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-red-600 text-white hover:bg-red-700">Clear Board</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="hidden fixed bottom-20 left-1/2 -translate-x-1/2 z-50 bg-neutral-900 text-white text-xs font-medium px-3.5 py-2 rounded-lg shadow-lg pointer-events-none transition-opacity"></div>
+
+    <!-- Application & Firebase Module -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import {
+            getFirestore,
+            collection,
+            doc,
+            setDoc,
+            updateDoc,
+            deleteDoc,
+            onSnapshot,
+            getDocs
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // ============================================================
+        // 1. CONSTANTS & CONFIGURATION
+        // ============================================================
+        const STICKY_COLORS = ['#FEF08A', '#FBCFE8', '#BBF7D0', '#BAE6FD', '#FED7AA', '#E9D5FF'];
+        const SHAPE_COLORS  = ['#FFFFFF', '#F3F4F6', '#FEF08A', '#BAE6FD', '#BBF7D0', '#FECACA'];
+        const INK_COLORS    = ['#111111', '#DC2626', '#2563EB', '#16A34A', '#D97706', '#7C3AED'];
+        const CURSOR_COLORS = ['#EF4444', '#3B82F6', '#10B981', '#F59E0B', '#8B5CF6', '#EC4899', '#06B6D4'];
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'syncboard-default';
+        const roomFromHash = () => (window.location.hash || '').replace(/^#/, '').trim().toLowerCase().replace(/[^a-z0-9-_]/g, '') || 'main';
+        let currentRoom = roomFromHash();
+
+        // User identity
+        const myCursorColor = CURSOR_COLORS[Math.floor(Math.random() * CURSOR_COLORS.length)];
+        const myName = 'User ' + Math.floor(100 + Math.random() * 900);
+        let userId = null;
+        let db = null;
+        let auth = null;
+        let unsubItems = null;
+        let unsubPresence = null;
+        let presenceInterval = null;
+        let lastCursorSend = 0;
+
+        // ============================================================
+        // 2. CANVAS & APP STATE
+        // ============================================================
+        const canvas = document.getElementById('board-canvas');
+        const ctx = canvas.getContext('2d');
+        const inlineEditor = document.getElementById('inline-editor');
+
+        let view = { x: 0, y: 0, zoom: 1 };
+        let dpr = window.devicePixelRatio || 1;
+        let tool = 'select';
+        let activeColor = STICKY_COLORS[0];
+        let activeStroke = 3;
+        let isSpaceDown = false;
+
+        // Elements stored in Map by id: { id, type, x, y, w, h, color, strokeWidth, text, points, x2, y2, updatedAt }
+        let items = new Map();
+        let remoteCursors = new Map(); // uid -> { name, color, x, y, lastSeen }
+        let selectedId = null;
+        let editingId = null;
+
+        // Interaction state
+        let isPointerDown = false;
+        let dragMode = null; // 'pan' | 'move' | 'resize' | 'draw' | 'arrow'
+        let dragStart = { x: 0, y: 0 };
+        let itemStart = null;
+        let activeDraftId = null;
+        let resizeHandle = null;
+
+        // Undo / Redo stacks (lightweight command records)
+        let undoStack = [];
+        let redoStack = [];
+
+        // ============================================================
+        // 3. UI HELPERS
+        // ============================================================
+        const syncDot = document.getElementById('sync-dot');
+        const syncText = document.getElementById('sync-text');
+        const roomLabel = document.getElementById('room-label');
+        const presenceCount = document.getElementById('presence-count');
+        const presenceAvatars = document.getElementById('presence-avatars');
+        const contextBar = document.getElementById('context-bar');
+        const colorSwatches = document.getElementById('color-swatches');
+        const strokeControls = document.getElementById('stroke-controls');
+        const deleteSelectedBtn = document.getElementById('delete-selected-btn');
+        const zoomResetBtn = document.getElementById('zoom-reset-btn');
+        const undoBtn = document.getElementById('undo-btn');
+        const redoBtn = document.getElementById('redo-btn');
+
+        roomLabel.textContent = currentRoom;
+
+        function setSyncStatus(status) {
+            if (status === 'saved') {
+                syncDot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+                syncText.textContent = 'Saved';
+            } else if (status === 'syncing') {
+                syncDot.className = 'w-2 h-2 rounded-full bg-amber-500 animate-pulse';
+                syncText.textContent = 'Syncing';
+            } else {
+                syncDot.className = 'w-2 h-2 rounded-full bg-red-500';
+                syncText.textContent = 'Offline';
+            }
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.classList.remove('hidden');
+            clearTimeout(toast._timer);
+            toast._timer = setTimeout(() => toast.classList.add('hidden'), 2200);
+        }
+
+        function updateUndoRedoButtons() {
+            undoBtn.disabled = undoStack.length === 0;
+            redoBtn.disabled = redoStack.length === 0;
+        }
+
+        function refreshContextBar() {
+            const sel = selectedId ? items.get(selectedId) : null;
+            const showForTool = ['sticky', 'rect', 'ellipse', 'diamond', 'arrow', 'pen', 'text'].includes(tool);
+            if (!sel && !showForTool) {
+                contextBar.classList.add('hidden');
+                return;
+            }
+            contextBar.classList.remove('hidden');
+
+            const targetType = sel ? sel.type : tool;
+            let palette = INK_COLORS;
+            if (targetType === 'sticky') palette = STICKY_COLORS;
+            else if (['rect', 'ellipse', 'diamond'].includes(targetType)) palette = SHAPE_COLORS;
+
+            const currentCol = sel ? sel.color : activeColor;
+            colorSwatches.innerHTML = '';
+            palette.forEach(c => {
+                const btn = document.createElement('button');
+                btn.className = `w-5 h-5 rounded-full border transition-transform hover:scale-110 ${c === currentCol ? 'border-neutral-900 ring-2 ring-neutral-900/20 scale-110' : 'border-neutral-300'}`;
+                btn.style.backgroundColor = c;
+                btn.title = c;
+                btn.addEventListener('click', () => {
+                    activeColor = c;
+                    if (sel) {
+                        const prev = { ...sel };
+                        sel.color = c;
+                        sel.updatedAt = Date.now();
+                        pushUndo({ type: 'update', id: sel.id, before: prev, after: { ...sel } });
+                        saveItem(sel);
+                        render();
+                    }
+                    refreshContextBar();
+                });
+                colorSwatches.appendChild(btn);
+            });
+
+            if (targetType === 'pen' || targetType === 'arrow') {
+                strokeControls.classList.remove('hidden');
+                const w = sel ? (sel.strokeWidth || 3) : activeStroke;
+                document.querySelectorAll('.stroke-btn').forEach(b => {
+                    b.classList.toggle('bg-neutral-900', Number(b.dataset.stroke) === w);
+                    b.classList.toggle('text-white', Number(b.dataset.stroke) === w);
+                });
+            } else {
+                strokeControls.classList.add('hidden');
+            }
+
+            if (sel) {
+                deleteSelectedBtn.classList.remove('hidden');
+            } else {
+                deleteSelectedBtn.classList.add('hidden');
+            }
+        }
+
+        function setTool(nextTool) {
+            tool = nextTool;
+            if (nextTool === 'sticky') activeColor = STICKY_COLORS[0];
+            else if (['rect', 'ellipse', 'diamond'].includes(nextTool)) activeColor = SHAPE_COLORS[0];
+            else if (['pen', 'arrow', 'text'].includes(nextTool)) activeColor = INK_COLORS[0];
+
+            document.querySelectorAll('[data-tool]').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.tool === nextTool);
+            });
+            updateCursor();
+            refreshContextBar();
+        }
+
+        function updateCursor() {
+            if (dragMode === 'pan') canvas.style.cursor = 'grabbing';
+            else if (tool === 'pan' || isSpaceDown) canvas.style.cursor = 'grab';
+            else if (['sticky', 'rect', 'ellipse', 'diamond', 'arrow', 'pen', 'text'].includes(tool)) canvas.style.cursor = 'crosshair';
+            else canvas.style.cursor = 'default';
+        }
+
+        // ============================================================
+        // 4. FIREBASE FIRESTORE SYNC & PRESENCE
+        // ============================================================
+        function getItemsCol() {
+            return collection(db, 'artifacts', appId, 'public', 'data', `wb_${currentRoom}_items`);
+        }
+
+        function getPresenceCol() {
+            return collection(db, 'artifacts', appId, 'public', 'data', `wb_${currentRoom}_presence`);
+        }
+
+        function serializeItem(item) {
+            const out = { ...item };
+            if (Array.isArray(out.points)) {
+                out.pointsJson = JSON.stringify(out.points);
+                delete out.points;
+            }
+            return out;
+        }
+
+        function deserializeItem(data) {
+            const out = { ...data };
+            if (typeof out.pointsJson === 'string') {
+                try { out.points = JSON.parse(out.pointsJson); } catch { out.points = []; }
+                delete out.pointsJson;
+            }
+            return out;
+        }
+
+        async function saveItem(item) {
+            if (!db || !userId) return;
+            setSyncStatus('syncing');
+            try {
+                await setDoc(doc(getItemsCol(), item.id), serializeItem(item));
+                setSyncStatus('saved');
+            } catch (err) {
+                console.error('Save item error:', err);
+                setSyncStatus('offline');
+            }
+        }
+
+        async function removeItem(id) {
+            if (!db || !userId) return;
+            setSyncStatus('syncing');
+            try {
+                await deleteDoc(doc(getItemsCol(), id));
+                setSyncStatus('saved');
+            } catch (err) {
+                console.error('Delete item error:', err);
+                setSyncStatus('offline');
+            }
+        }
+
+        async function updatePresence(wx = null, wy = null) {
+            if (!db || !userId) return;
+            try {
+                const payload = {
+                    uid: userId,
+                    name: myName,
+                    color: myCursorColor,
+                    lastSeen: Date.now()
+                };
+                if (wx !== null && wy !== null) {
+                    payload.x = Math.round(wx);
+                    payload.y = Math.round(wy);
+                }
+                await setDoc(doc(getPresenceCol(), userId), payload, { merge: true });
+            } catch (err) {
+                // Silent presence failure
+            }
+        }
+
+        function renderPresenceUI() {
+            const now = Date.now();
+            const active = [];
+            remoteCursors.forEach((p, uid) => {
+                if (now - (p.lastSeen || 0) < 25000) active.push(p);
+            });
+            const total = active.length + 1;
+            presenceCount.textContent = String(total);
+            presenceAvatars.innerHTML = '';
+
+            // Self badge
+            const self = document.createElement('div');
+            self.className = 'w-5 h-5 rounded-full border-2 border-white flex items-center justify-center text-[9px] font-bold text-white shadow-sm';
+            self.style.backgroundColor = myCursorColor;
+            self.textContent = 'Y';
+            self.title = `${myName} (You)`;
+            presenceAvatars.appendChild(self);
+
+            active.slice(0, 4).forEach(p => {
+                const el = document.createElement('div');
+                el.className = 'w-5 h-5 rounded-full border-2 border-white flex items-center justify-center text-[9px] font-bold text-white shadow-sm';
+                el.style.backgroundColor = p.color || '#111111';
+                el.textContent = (p.name || 'U').slice(-2);
+                el.title = p.name || 'Collaborator';
+                presenceAvatars.appendChild(el);
+            });
+        }
+
+        function subscribeToRoom() {
+            if (unsubItems) { unsubItems(); unsubItems = null; }
+            if (unsubPresence) { unsubPresence(); unsubPresence = null; }
+            if (presenceInterval) { clearInterval(presenceInterval); presenceInterval = null; }
+
+            items.clear();
+            remoteCursors.clear();
+            selectedId = null;
+            undoStack = [];
+            redoStack = [];
+            updateUndoRedoButtons();
+            refreshContextBar();
+            roomLabel.textContent = currentRoom;
+            render();
+
+            if (!db || !userId) return;
+
+            setSyncStatus('syncing');
+            unsubItems = onSnapshot(getItemsCol(), (snapshot) => {
+                snapshot.docChanges().forEach(change => {
+                    const id = change.doc.id;
+                    if (change.type === 'removed') {
+                        items.delete(id);
+                        if (selectedId === id) { selectedId = null; refreshContextBar(); }
+                    } else {
+                        if (id === activeDraftId || id === editingId) return;
+                        items.set(id, deserializeItem(change.doc.data()));
+                    }
+                });
+                setSyncStatus('saved');
+                render();
+            }, (err) => {
+                console.error('Items listener error:', err);
+                setSyncStatus('offline');
+            });
+
+            unsubPresence = onSnapshot(getPresenceCol(), (snapshot) => {
+                remoteCursors.clear();
+                snapshot.forEach(d => {
+                    const data = d.data();
+                    if (d.id !== userId) {
+                        remoteCursors.set(d.id, data);
+                    }
+                });
+                renderPresenceUI();
+                render();
+            }, (err) => {
+                console.error('Presence listener error:', err);
+            });
+
+            updatePresence();
+            presenceInterval = setInterval(() => {
+                updatePresence();
+                renderPresenceUI();
+            }, 8000);
+        }
+
+        async function initFirebase() {
+            try {
+                if (typeof __firebase_config === 'undefined') {
+                    setSyncStatus('offline');
+                    return;
+                }
+                const firebaseConfig = JSON.parse(__firebase_config);
+                const app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    const cred = await signInWithCustomToken(auth, __initial_auth_token);
+                    userId = cred.user.uid;
+                } else {
+                    const cred = await signInAnonymously(auth);
+                    userId = cred.user.uid;
+                }
+
+                subscribeToRoom();
+            } catch (err) {
+                console.error('Firebase init error:', err);
+                setSyncStatus('offline');
+            }
+        }
+
+        // ============================================================
+        // 5. UNDO / REDO
+        // ============================================================
+        function pushUndo(action) {
+            undoStack.push(action);
+            if (undoStack.length > 50) undoStack.shift();
+            redoStack = [];
+            updateUndoRedoButtons();
+        }
+
+        function doUndo() {
+            const act = undoStack.pop();
+            if (!act) return;
+            redoStack.push(act);
+            if (act.type === 'create') {
+                items.delete(act.item.id);
+                removeItem(act.item.id);
+                if (selectedId === act.item.id) selectedId = null;
+            } else if (act.type === 'delete') {
+                items.set(act.item.id, { ...act.item });
+                saveItem(act.item);
+            } else if (act.type === 'update') {
+                items.set(act.id, { ...act.before });
+                saveItem(act.before);
+            }
+            updateUndoRedoButtons();
+            refreshContextBar();
+            render();
+        }
+
+        function doRedo() {
+            const act = redoStack.pop();
+            if (!act) return;
+            undoStack.push(act);
+            if (act.type === 'create') {
+                items.set(act.item.id, { ...act.item });
+                saveItem(act.item);
+            } else if (act.type === 'delete') {
+                items.delete(act.item.id);
+                removeItem(act.item.id);
+                if (selectedId === act.item.id) selectedId = null;
+            } else if (act.type === 'update') {
+                items.set(act.id, { ...act.after });
+                saveItem(act.after);
+            }
+            updateUndoRedoButtons();
+            refreshContextBar();
+            render();
+        }
+
+        // ============================================================
+        // 6. COORDINATE MATH & HIT TESTING
+        // ============================================================
+        function screenToWorld(sx, sy) {
+            return {
+                x: (sx - view.x) / view.zoom,
+                y: (sy - view.y) / view.zoom
+            };
+        }
+
+        function worldToScreen(wx, wy) {
+            return {
+                x: wx * view.zoom + view.x,
+                y: wy * view.zoom + view.y
+            };
+        }
+
+        function getResizeHandleAt(item, wx, wy) {
+            if (!item || ['pen', 'arrow', 'text'].includes(item.type)) return null;
+            const pad = 8 / view.zoom;
+            const corners = {
+                se: { x: item.x + item.w, y: item.y + item.h }
+            };
+            for (const [k, pt] of Object.entries(corners)) {
+                if (Math.hypot(wx - pt.x, wy - pt.y) <= pad) return k;
+            }
+            return null;
+        }
+
+        function hitTestItem(item, wx, wy) {
+            if (item.type === 'pen') {
+                const pts = item.points || [];
+                const tol = Math.max(8, (item.strokeWidth || 3) + 4) / view.zoom;
+                for (let i = 0; i < pts.length; i++) {
+                    if (Math.hypot(wx - pts[i].x, wy - pts[i].y) <= tol) return true;
+                }
+                return false;
+            }
+            if (item.type === 'arrow') {
+                const dx = item.x2 - item.x;
+                const dy = item.y2 - item.y;
+                const lenSq = dx * dx + dy * dy;
+                if (lenSq === 0) return Math.hypot(wx - item.x, wy - item.y) <= 10 / view.zoom;
+                let t = ((wx - item.x) * dx + (wy - item.y) * dy) / lenSq;
+                t = Math.max(0, Math.min(1, t));
+                const px = item.x + t * dx;
+                const py = item.y + t * dy;
+                return Math.hypot(wx - px, wy - py) <= 10 / view.zoom;
+            }
+            return wx >= item.x && wx <= item.x + item.w && wy >= item.y && wy <= item.y + item.h;
+        }
+
+        function findTopItem(wx, wy) {
+            const list = Array.from(items.values());
+            for (let i = list.length - 1; i >= 0; i--) {
+                if (hitTestItem(list[i], wx, wy)) return list[i];
+            }
+            return null;
+        }
+
+        // ============================================================
+        // 7. CANVAS RENDERING
+        // ============================================================
+        function resizeCanvas() {
+            dpr = window.devicePixelRatio || 1;
+            const rect = canvas.getBoundingClientRect();
+            canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+            canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+            render();
+        }
+
+        function wrapText(context, text, x, y, maxWidth, lineHeight) {
+            const paragraphs = String(text || '').split('\n');
+            let curY = y;
+            for (const p of paragraphs) {
+                const words = p.split(' ');
+                let line = '';
+                for (let n = 0; n < words.length; n++) {
+                    const testLine = line + words[n] + ' ';
+                    if (context.measureText(testLine).width > maxWidth && n > 0) {
+                        context.fillText(line.trim(), x, curY);
+                        line = words[n] + ' ';
+                        curY += lineHeight;
+                    } else {
+                        line = testLine;
+                    }
+                }
+                context.fillText(line.trim(), x, curY);
+                curY += lineHeight;
+            }
+        }
+
+        function drawGrid(width, height) {
+            const step = 28 * view.zoom;
+            if (step < 8) return;
+            const startX = ((view.x % step) + step) % step;
+            const startY = ((view.y % step) + step) % step;
+            ctx.fillStyle = '#d4d4d8';
+            for (let x = startX; x < width; x += step) {
+                for (let y = startY; y < height; y += step) {
+                    ctx.fillRect(x - 1, y - 1, 2, 2);
+                }
+            }
+        }
+
+        function drawItem(item) {
+            if (item.id === editingId) return;
+            ctx.save();
+
+            if (item.type === 'sticky') {
+                ctx.shadowColor = 'rgba(0,0,0,0.08)';
+                ctx.shadowBlur = 10;
+                ctx.shadowOffsetY = 4;
+                ctx.fillStyle = item.color || STICKY_COLORS[0];
+                ctx.fillRect(item.x, item.y, item.w, item.h);
+                ctx.shadowColor = 'transparent';
+                ctx.strokeStyle = 'rgba(17,17,17,0.18)';
+                ctx.lineWidth = 1;
+                ctx.strokeRect(item.x, item.y, item.w, item.h);
+
+                ctx.fillStyle = '#111111';
+                ctx.font = '500 14px Inter, sans-serif';
+                ctx.textBaseline = 'top';
+                wrapText(ctx, item.text || '', item.x + 12, item.y + 12, item.w - 24, 20);
+            } else if (item.type === 'text') {
+                ctx.fillStyle = item.color || '#111111';
+                ctx.font = '600 18px Inter, sans-serif';
+                ctx.textBaseline = 'top';
+                wrapText(ctx, item.text || 'Text', item.x, item.y, Math.max(120, item.w), 24);
+            } else if (item.type === 'rect') {
+                ctx.fillStyle = item.color || '#FFFFFF';
+                ctx.strokeStyle = '#111111';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.roundRect(item.x, item.y, item.w, item.h, 8);
+                ctx.fill();
+                ctx.stroke();
+                if (item.text) {
+                    ctx.fillStyle = '#111111';
+                    ctx.font = '500 14px Inter, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(item.text, item.x + item.w / 2, item.y + item.h / 2, item.w - 16);
+                }
+            } else if (item.type === 'ellipse') {
+                ctx.fillStyle = item.color || '#FFFFFF';
+                ctx.strokeStyle = '#111111';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.ellipse(item.x + item.w / 2, item.y + item.h / 2, Math.abs(item.w) / 2, Math.abs(item.h) / 2, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                if (item.text) {
+                    ctx.fillStyle = '#111111';
+                    ctx.font = '500 14px Inter, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(item.text, item.x + item.w / 2, item.y + item.h / 2, item.w - 24);
+                }
+            } else if (item.type === 'diamond') {
+                const cx = item.x + item.w / 2;
+                const cy = item.y + item.h / 2;
+                ctx.fillStyle = item.color || '#FFFFFF';
+                ctx.strokeStyle = '#111111';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(cx, item.y);
+                ctx.lineTo(item.x + item.w, cy);
+                ctx.lineTo(cx, item.y + item.h);
+                ctx.lineTo(item.x, cy);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+                if (item.text) {
+                    ctx.fillStyle = '#111111';
+                    ctx.font = '500 13px Inter, sans-serif';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(item.text, cx, cy, item.w * 0.6);
+                }
+            } else if (item.type === 'arrow') {
+                ctx.strokeStyle = item.color || '#111111';
+                ctx.fillStyle = item.color || '#111111';
+                ctx.lineWidth = item.strokeWidth || 2.5;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(item.x, item.y);
+                ctx.lineTo(item.x2, item.y2);
+                ctx.stroke();
+
+                // Arrowhead
+                const angle = Math.atan2(item.y2 - item.y, item.x2 - item.x);
+                const headLen = 12;
+                ctx.beginPath();
+                ctx.moveTo(item.x2, item.y2);
+                ctx.lineTo(item.x2 - headLen * Math.cos(angle - Math.PI / 6), item.y2 - headLen * Math.sin(angle - Math.PI / 6));
+                ctx.lineTo(item.x2 - headLen * Math.cos(angle + Math.PI / 6), item.y2 - headLen * Math.sin(angle + Math.PI / 6));
+                ctx.closePath();
+                ctx.fill();
+            } else if (item.type === 'pen') {
+                const pts = item.points || [];
+                if (pts.length > 1) {
+                    ctx.strokeStyle = item.color || '#111111';
+                    ctx.lineWidth = item.strokeWidth || 3;
+                    ctx.lineCap = 'round';
+                    ctx.lineJoin = 'round';
+                    ctx.beginPath();
+                    ctx.moveTo(pts[0].x, pts[0].y);
+                    for (let i = 1; i < pts.length; i++) {
+                        ctx.lineTo(pts[i].x, pts[i].y);
+                    }
+                    ctx.stroke();
+                }
+            }
+
+            // Selection outline
+            if (item.id === selectedId) {
+                ctx.strokeStyle = '#2563EB';
+                ctx.lineWidth = 1.5 / view.zoom;
+                ctx.setLineDash([5 / view.zoom, 4 / view.zoom]);
+                if (item.type === 'arrow') {
+                    ctx.beginPath();
+                    ctx.moveTo(item.x, item.y);
+                    ctx.lineTo(item.x2, item.y2);
+                    ctx.stroke();
+                } else if (item.type !== 'pen') {
+                    ctx.strokeRect(item.x - 3, item.y - 3, item.w + 6, item.h + 6);
+                    ctx.setLineDash([]);
+                    if (item.type !== 'text') {
+                        const s = 8 / view.zoom;
+                        ctx.fillStyle = '#FFFFFF';
+                        ctx.strokeStyle = '#2563EB';
+                        ctx.lineWidth = 2 / view.zoom;
+                        ctx.fillRect(item.x + item.w - s / 2 + 3, item.y + item.h - s / 2 + 3, s, s);
+                        ctx.strokeRect(item.x + item.w - s / 2 + 3, item.y + item.h - s / 2 + 3, s, s);
+                    }
+                }
+            }
+
+            ctx.restore();
+        }
+
+        function drawRemoteCursors() {
+            const now = Date.now();
+            remoteCursors.forEach(p => {
+                if (now - (p.lastSeen || 0) > 25000) return;
+                if (typeof p.x !== 'number' || typeof p.y !== 'number') return;
+                const s = worldToScreen(p.x, p.y);
+                ctx.save();
+                ctx.translate(s.x, s.y);
+                ctx.fillStyle = p.color || '#111111';
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.lineTo(0, 14);
+                ctx.lineTo(4, 10);
+                ctx.lineTo(10, 10);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.font = '600 10px Inter, sans-serif';
+                const label = p.name || 'Guest';
+                const tw = ctx.measureText(label).width;
+                ctx.fillRect(10, 10, tw + 10, 16);
+                ctx.fillStyle = '#FFFFFF';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(label, 15, 18);
+                ctx.restore();
+            });
+        }
+
+        function render() {
+            const w = canvas.width / dpr;
+            const h = canvas.height / dpr;
+            ctx.save();
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            ctx.fillStyle = '#fafafa';
+            ctx.fillRect(0, 0, w, h);
+
+            drawGrid(w, h);
+
+            ctx.save();
+            ctx.translate(view.x, view.y);
+            ctx.scale(view.zoom, view.zoom);
+            items.forEach(item => drawItem(item));
+            ctx.restore();
+
+            drawRemoteCursors();
+            ctx.restore();
+
+            zoomResetBtn.textContent = Math.round(view.zoom * 100) + '%';
+        }
+
+        // ============================================================
+        // 8. INLINE TEXT EDITOR
+        // ============================================================
+        function openInlineEditor(item) {
+            editingId = item.id;
+            const s = worldToScreen(item.x, item.y);
+            inlineEditor.value = item.text || '';
+            inlineEditor.style.left = `${s.x}px`;
+            inlineEditor.style.top = `${s.y}px`;
+            inlineEditor.style.width = `${Math.max(120, item.w * view.zoom)}px`;
+            inlineEditor.style.height = `${Math.max(44, item.h * view.zoom)}px`;
+            inlineEditor.style.backgroundColor = item.type === 'sticky' ? (item.color || STICKY_COLORS[0]) : '#FFFFFF';
+            inlineEditor.classList.remove('hidden');
+            inlineEditor.focus();
+            inlineEditor.select();
+            render();
+        }
+
+        function commitInlineEditor() {
+            if (!editingId) return;
+            const item = items.get(editingId);
+            if (item) {
+                const prev = { ...item };
+                item.text = inlineEditor.value.trim();
+                item.updatedAt = Date.now();
+                if (prev.text !== item.text) {
+                    pushUndo({ type: 'update', id: item.id, before: prev, after: { ...item } });
+                    saveItem(item);
+                }
+            }
+            editingId = null;
+            inlineEditor.classList.add('hidden');
+            render();
+        }
+
+        inlineEditor.addEventListener('blur', commitInlineEditor);
+        inlineEditor.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                editingId = null;
+                inlineEditor.classList.add('hidden');
+                render();
+            }
+        });
+
+        // ============================================================
+        // 9. POINTER & KEYBOARD EVENTS
+        // ============================================================
+        canvas.addEventListener('pointerdown', (e) => {
+            if (editingId) commitInlineEditor();
+            canvas.setPointerCapture(e.pointerId);
+            isPointerDown = true;
+
+            const rect = canvas.getBoundingClientRect();
+            const sx = e.clientX - rect.left;
+            const sy = e.clientY - rect.top;
+            const w = screenToWorld(sx, sy);
+            dragStart = { x: sx, y: sy };
+
+            // Pan with middle mouse, Space+drag, or Hand tool
+            if (e.button === 1 || isSpaceDown || tool === 'pan') {
+                dragMode = 'pan';
+                updateCursor();
+                return;
+            }
+
+            if (tool === 'select') {
+                if (selectedId) {
+                    const sel = items.get(selectedId);
+                    const handle = getResizeHandleAt(sel, w.x, w.y);
+                    if (handle) {
+                        dragMode = 'resize';
+                        resizeHandle = handle;
+                        itemStart = { ...sel };
+                        return;
+                    }
+                }
+                const hit = findTopItem(w.x, w.y);
+                if (hit) {
+                    selectedId = hit.id;
+                    dragMode = 'move';
+                    itemStart = { ...hit };
+                    dragStart = { x: w.x, y: w.y };
+                } else {
+                    selectedId = null;
+                    dragMode = 'pan';
+                }
+                refreshContextBar();
+                render();
+                return;
+            }
+
+            const newId = 'el_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+            if (tool === 'sticky') {
+                const item = { id: newId, type: 'sticky', x: w.x - 80, y: w.y - 80, w: 160, h: 160, color: activeColor, text: 'Note', updatedAt: Date.now() };
+                items.set(newId, item);
+                selectedId = newId;
+                pushUndo({ type: 'create', item: { ...item } });
+                saveItem(item);
+                setTool('select');
+                openInlineEditor(item);
+                return;
+            }
+            if (tool === 'text') {
+                const item = { id: newId, type: 'text', x: w.x, y: w.y - 12, w: 180, h: 36, color: activeColor, text: 'Type here', updatedAt: Date.now() };
+                items.set(newId, item);
+                selectedId = newId;
+                pushUndo({ type: 'create', item: { ...item } });
+                saveItem(item);
+                setTool('select');
+                openInlineEditor(item);
+                return;
+            }
+            if (['rect', 'ellipse', 'diamond'].includes(tool)) {
+                const item = { id: newId, type: tool, x: w.x - 70, y: w.y - 45, w: 140, h: 90, color: activeColor, text: '', updatedAt: Date.now() };
+                items.set(newId, item);
+                selectedId = newId;
+                pushUndo({ type: 'create', item: { ...item } });
+                saveItem(item);
+                setTool('select');
+                render();
+                return;
+            }
+            if (tool === 'arrow') {
+                dragMode = 'arrow';
+                activeDraftId = newId;
+                const item = { id: newId, type: 'arrow', x: w.x, y: w.y, x2: w.x, y2: w.y, color: activeColor, strokeWidth: activeStroke, updatedAt: Date.now() };
+                items.set(newId, item);
+                render();
+                return;
+            }
+            if (tool === 'pen') {
+                dragMode = 'draw';
+                activeDraftId = newId;
+                const item = { id: newId, type: 'pen', points: [{ x: w.x, y: w.y }], color: activeColor, strokeWidth: activeStroke, updatedAt: Date.now() };
+                items.set(newId, item);
+                render();
+                return;
+            }
+        });
+
+        canvas.addEventListener('pointermove', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const sx = e.clientX - rect.left;
+            const sy = e.clientY - rect.top;
+            const w = screenToWorld(sx, sy);
+
+            // Throttled live cursor broadcast
+            const now = Date.now();
+            if (now - lastCursorSend > 120) {
+                lastCursorSend = now;
+                updatePresence(w.x, w.y);
+            }
+
+            if (!isPointerDown) return;
+
+            if (dragMode === 'pan') {
+                view.x += sx - dragStart.x;
+                view.y += sy - dragStart.y;
+                dragStart = { x: sx, y: sy };
+                render();
+            } else if (dragMode === 'move' && selectedId && itemStart) {
+                const item = items.get(selectedId);
+                if (!item) return;
+                const dx = w.x - dragStart.x;
+                const dy = w.y - dragStart.y;
+                if (item.type === 'pen') {
+                    item.points = (itemStart.points || []).map(p => ({ x: p.x + dx, y: p.y + dy }));
+                } else if (item.type === 'arrow') {
+                    item.x = itemStart.x + dx;
+                    item.y = itemStart.y + dy;
+                    item.x2 = itemStart.x2 + dx;
+                    item.y2 = itemStart.y2 + dy;
+                } else {
+                    item.x = itemStart.x + dx;
+                    item.y = itemStart.y + dy;
+                }
+                render();
+            } else if (dragMode === 'resize' && selectedId && itemStart) {
+                const item = items.get(selectedId);
+                if (!item) return;
+                item.w = Math.max(40, w.x - item.x);
+                item.h = Math.max(40, w.y - item.y);
+                render();
+            } else if (dragMode === 'arrow' && activeDraftId) {
+                const item = items.get(activeDraftId);
+                if (item) { item.x2 = w.x; item.y2 = w.y; render(); }
+            } else if (dragMode === 'draw' && activeDraftId) {
+                const item = items.get(activeDraftId);
+                if (item) {
+                    const last = item.points[item.points.length - 1];
+                    if (Math.hypot(w.x - last.x, w.y - last.y) > 3) {
+                        item.points.push({ x: w.x, y: w.y });
+                        render();
+                    }
+                }
+            }
+        });
+
+        canvas.addEventListener('pointerup', () => {
+            if (!isPointerDown) return;
+            isPointerDown = false;
+
+            if ((dragMode === 'move' || dragMode === 'resize') && selectedId && itemStart) {
+                const item = items.get(selectedId);
+                if (item) {
+                    item.updatedAt = Date.now();
+                    pushUndo({ type: 'update', id: item.id, before: itemStart, after: { ...item } });
+                    saveItem(item);
+                }
+            } else if ((dragMode === 'arrow' || dragMode === 'draw') && activeDraftId) {
+                const item = items.get(activeDraftId);
+                if (item) {
+                    pushUndo({ type: 'create', item: { ...item } });
+                    saveItem(item);
+                }
+                activeDraftId = null;
+            }
+
+            dragMode = null;
+            itemStart = null;
+            updateCursor();
+        });
+
+        canvas.addEventListener('dblclick', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const w = screenToWorld(e.clientX - rect.left, e.clientY - rect.top);
+            const hit = findTopItem(w.x, w.y);
+            if (hit && ['sticky', 'text', 'rect', 'ellipse', 'diamond'].includes(hit.type)) {
+                selectedId = hit.id;
+                openInlineEditor(hit);
+            }
+        });
+
+        canvas.addEventListener('wheel', (e) => {
+            e.preventDefault();
+            const rect = canvas.getBoundingClientRect();
+            const mx = e.clientX - rect.left;
+            const my = e.clientY - rect.top;
+            const factor = e.deltaY < 0 ? 1.1 : 0.9;
+            const nextZoom = Math.min(4, Math.max(0.25, view.zoom * factor));
+            view.x = mx - (mx - view.x) * (nextZoom / view.zoom);
+            view.y = my - (my - view.y) * (nextZoom / view.zoom);
+            view.zoom = nextZoom;
+            render();
+        }, { passive: false });
+
+        window.addEventListener('keydown', (e) => {
+            if (editingId || e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+            if (e.code === 'Space') { isSpaceDown = true; updateCursor(); }
+            if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+                e.preventDefault();
+                e.shiftKey ? doRedo() : doUndo();
+                return;
+            }
+            if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'y') {
+                e.preventDefault();
+                doRedo();
+                return;
+            }
+            if (e.key === 'Delete' || e.key === 'Backspace') {
+                if (selectedId) {
+                    const item = items.get(selectedId);
+                    if (item) {
+                        pushUndo({ type: 'delete', item: { ...item } });
+                        items.delete(selectedId);
+                        removeItem(selectedId);
+                        selectedId = null;
+                        refreshContextBar();
+                        render();
+                    }
+                }
+            }
+            const keyMap = { v: 'select', h: 'pan', n: 'sticky', t: 'text', r: 'rect', o: 'ellipse', d: 'diamond', a: 'arrow', p: 'pen' };
+            if (keyMap[e.key.toLowerCase()]) setTool(keyMap[e.key.toLowerCase()]);
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.code === 'Space') { isSpaceDown = false; updateCursor(); }
+        });
+
+        window.addEventListener('resize', resizeCanvas);
+        window.addEventListener('hashchange', () => {
+            const next = roomFromHash();
+            if (next !== currentRoom) {
+                currentRoom = next;
+                subscribeToRoom();
+            }
+        });
+
+        // ============================================================
+        // 10. BUTTON & MENU WIRING
+        // ============================================================
+        document.querySelectorAll('[data-tool]').forEach(btn => {
+            btn.addEventListener('click', () => setTool(btn.dataset.tool));
+        });
+
+        document.querySelectorAll('.stroke-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                activeStroke = Number(btn.dataset.stroke);
+                if (selectedId) {
+                    const sel = items.get(selectedId);
+                    if (sel) {
+                        const prev = { ...sel };
+                        sel.strokeWidth = activeStroke;
+                        pushUndo({ type: 'update', id: sel.id, before: prev, after: { ...sel } });
+                        saveItem(sel);
+                        render();
+                    }
+                }
+                refreshContextBar();
+            });
+        });
+
+        deleteSelectedBtn.addEventListener('click', () => {
+            if (!selectedId) return;
+            const item = items.get(selectedId);
+            if (item) {
+                pushUndo({ type: 'delete', item: { ...item } });
+                items.delete(selectedId);
+                removeItem(selectedId);
+                selectedId = null;
+                refreshContextBar();
+                render();
+            }
+        });
+
+        undoBtn.addEventListener('click', doUndo);
+        redoBtn.addEventListener('click', doRedo);
+
+        document.getElementById('zoom-in-btn').addEventListener('click', () => {
+            view.zoom = Math.min(4, view.zoom * 1.2);
+            render();
+        });
+        document.getElementById('zoom-out-btn').addEventListener('click', () => {
+            view.zoom = Math.max(0.25, view.zoom / 1.2);
+            render();
+        });
+        zoomResetBtn.addEventListener('click', () => {
+            view = { x: 0, y: 0, zoom: 1 };
+            render();
+        });
+
+        // Share link
+        document.getElementById('share-btn').addEventListener('click', () => {
+            const url = `${window.location.origin}${window.location.pathname}#${currentRoom}`;
+            const ta = document.createElement('textarea');
+            ta.value = url;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            showToast('Board link copied!');
+        });
+
+        // Room modal
+        const roomModal = document.getElementById('room-modal');
+        const roomInput = document.getElementById('room-input');
+        document.getElementById('room-btn').addEventListener('click', () => {
+            roomInput.value = currentRoom;
+            roomModal.classList.remove('hidden');
+            roomInput.focus();
+        });
+        document.getElementById('room-cancel-btn').addEventListener('click', () => roomModal.classList.add('hidden'));
+        document.getElementById('room-join-btn').addEventListener('click', () => {
+            const val = roomInput.value.trim().toLowerCase().replace(/[^a-z0-9-_]/g, '') || 'main';
+            window.location.hash = val;
+            roomModal.classList.add('hidden');
+        });
+
+        // Dropdown menu
+        const menuDropdown = document.getElementById('menu-dropdown');
+        document.getElementById('menu-btn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            menuDropdown.classList.toggle('hidden');
+        });
+        window.addEventListener('click', () => menuDropdown.classList.add('hidden'));
+
+        // Export PNG
+        document.getElementById('export-png-btn').addEventListener('click', () => {
+            const link = document.createElement('a');
+            link.download = `syncboard-${currentRoom}.png`;
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+            showToast('Exported PNG');
+        });
+
+        // Export JSON
+        document.getElementById('export-json-btn').addEventListener('click', () => {
+            const data = JSON.stringify(Array.from(items.values()), null, 2);
+            const blob = new Blob([data], { type: 'application/json' });
+            const link = document.createElement('a');
+            link.download = `syncboard-${currentRoom}.json`;
+            link.href = URL.createObjectURL(blob);
+            link.click();
+            showToast('Exported JSON');
+        });
+
+        // Clear board modal
+        const clearModal = document.getElementById('clear-modal');
+        document.getElementById('clear-board-btn').addEventListener('click', () => clearModal.classList.remove('hidden'));
+        document.getElementById('clear-cancel-btn').addEventListener('click', () => clearModal.classList.add('hidden'));
+        document.getElementById('clear-confirm-btn').addEventListener('click', async () => {
+            clearModal.classList.add('hidden');
+            const ids = Array.from(items.keys());
+            items.clear();
+            selectedId = null;
+            undoStack = [];
+            redoStack = [];
+            updateUndoRedoButtons();
+            refreshContextBar();
+            render();
+            for (const id of ids) await removeItem(id);
+            showToast('Board cleared');
+        });
+
+        // Boot
+        window.onload = () => {
+            resizeCanvas();
+            initFirebase();
+        };
+    </script>
+</body>
+</html>

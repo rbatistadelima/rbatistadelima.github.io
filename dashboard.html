@@ -35,10 +35,12 @@
   .now { display: flex; align-items: center; gap: .6em; }
   .now b { font-size: 3em; font-weight: 300; }
   .hours { display: flex; justify-content: space-between; margin-top: .5em; text-align: center; }
-  .dot { display: inline-block; width: 1em; height: 1em; border-radius: 50%; margin-right: .5em; background: var(--muted); }
-  .dot.normal { background: #34c759; } .dot.partial { background: #ff9f0a; } .dot.stopped { background: #ff453a; }
 
+  .body.map { flex: 1; min-height: 0; }
+  .body.map iframe { width: 100%; height: 100%; border: 0; border-radius: .5em; }
   .news ul { list-style: none; flex: 1; min-height: 0; overflow: hidden; }
+  .news a { color: inherit; text-decoration: none; display: block; }
+  .news a:hover, .news a:focus-visible { color: var(--accent); text-decoration: underline; }
   .news li { padding: .45em 0; border-top: 1px solid #ffffff12; }
 
   /* ===== Metro SP widget: every rule is scoped under .metro-sp ===== */
@@ -60,7 +62,7 @@
   @media (orientation: portrait) {
     :root { --fs: clamp(9px, min(1.15vh, 1.9vw), 24px); }
     #dash { grid-template-columns: repeat(2, minmax(0,1fr));
-            grid-template-rows: auto minmax(0,1fr) minmax(0,.65fr) repeat(4, minmax(0,1fr));
+            grid-template-rows: auto minmax(0,1.25fr) minmax(0,1.2fr) repeat(4, minmax(0,1fr));
             grid-template-areas: "head head" "wx wx" "traf tren" "metro n1" "metro n2" "metro n3" "metro n4"; }
   }
 </style>
@@ -70,8 +72,8 @@
   <header><div id="clock">--:--</div><div id="date"></div></header>
 
   <section class="card" id="weather"><h2>Clima · Porto Alegre</h2><div class="body muted">Carregando…</div><div class="stamp"></div></section>
-  <section class="card" id="traffic"><h2>Trânsito</h2><div class="body muted">Configure a chave TomTom</div><div class="stamp"></div></section>
-  <section class="card" id="trensurb"><h2>Trensurb</h2><div class="body"><span class="dot"></span>Carregando…</div><div class="stamp"></div></section>
+  <section class="card" id="traffic"><h2>Trânsito</h2><div class="body muted">Carregando…</div><div class="stamp"></div></section>
+  <section class="card news" id="trensurb" data-feed="https://news.google.com/rss/search?q=Trensurb+when:7d&amp;hl=pt-BR&amp;gl=BR&amp;ceid=BR:pt-419"><h2>Trensurb · notícias</h2><ul></ul><div class="stamp"></div></section>
 
   <section class="card metro-sp" id="metro">
     <h2>Metrô de São Paulo</h2>
@@ -89,7 +91,6 @@
 <script>
 const CONFIG = {
   tomtomKey: '',          // TomTom free developer key
-  trensurbUrl: 'https://www.gov.br/trensurb/pt-br', // page that publishes the live status
   rssProxy: 'https://api.rss2json.com/v1/api.json?rss_url=',
   lat: -30.0346,
   lon: -51.2177
@@ -192,9 +193,22 @@ async function fetchWeather() {
 }
 
 /* ---------- traffic (TomTom, needs key) ---------- */
+// Official Waze embed: live traffic, no key, not subject to CORS
+function showTrafficMap(card) {
+  const frame = el('iframe');
+  frame.title = 'Mapa de trânsito do Waze';
+  frame.src = 'https://embed.waze.com/pt-BR/iframe?zoom=12&lat=' + CONFIG.lat + '&lon=' + CONFIG.lon;
+  $('.body', card).className = 'body map';
+  $('.body', card).replaceChildren(frame);
+  stamp(card, 'Waze ao vivo · Porto Alegre');
+}
+
 async function fetchTraffic() {
-  if (!CONFIG.tomtomKey) return;
   const card = $('#traffic');
+  if (!CONFIG.tomtomKey) {
+    if (!$('iframe', card)) showTrafficMap(card);
+    return;
+  }
   try {
     const fields = encodeURIComponent('{incidents{properties{events{description},from,to}}}');
     const d = await getJSON('https://api.tomtom.com/traffic/services/5/incidentDetails?key=' + CONFIG.tomtomKey +
@@ -207,34 +221,26 @@ async function fetchTraffic() {
   } catch (err) { stampError(card); }
 }
 
-/* ---------- Trensurb ---------- */
-function detectStatus(html) {
-  const doc = new DOMParser().parseFromString(html, 'text/html');
-  doc.querySelectorAll('script,style').forEach(n => n.remove());
-  const text = doc.body.textContent.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ');
-  const rules = { normal: /operacao normal/i, partial: /operacao parcial/i, stopped: /(operacao|circulacao) paralisada/i };
-  const hits = Object.keys(rules).filter(key => rules[key].test(text));
-  // Zero or conflicting matches (e.g. old news on the page): do not guess
-  if (hits.length !== 1) throw new Error('no status');
-  return hits[0];
-}
-
-async function fetchMetroStatus() {
-  const card = $('#trensurb');
-  const labels = { normal: 'Operação normal', partial: 'Operação parcial', stopped: 'Paralisada', unknown: 'Sem informação' };
-  let status = 'unknown';
-  try { status = await viaProxy(CONFIG.trensurbUrl, detectStatus); stamp(card); }
-  catch (err) { stampError(card); }
-  $('.body', card).replaceChildren(el('span', 'dot ' + status), labels[status]);
-}
-
 /* ---------- RSS news ---------- */
 const newsCache = new Map();
 
+// Headline as a link; only web addresses from the feed are accepted
+function newsItem({ title, link }) {
+  const li = el('li');
+  if (!/^https?:\/\//i.test(link)) { li.textContent = title; return li; }
+  const a = el('a', '', title);
+  a.href = link;
+  a.target = '_blank';          // keep the dashboard open
+  a.rel = 'noopener noreferrer';
+  li.append(a);
+  return li;
+}
+
 // Show only the headlines that fit entirely inside the card
 function renderNews(card) {
+  if (!newsCache.has(card)) return;
   const list = $('ul', card);
-  list.replaceChildren(...(newsCache.get(card) || []).map(title => el('li', '', title)));
+  list.replaceChildren(...(newsCache.get(card) || []).map(newsItem));
   while (list.children.length > 1 && list.scrollHeight > list.clientHeight) list.lastChild.remove();
 }
 
@@ -244,7 +250,13 @@ async function fetchNews(card) {
     if (d.status !== 'ok') throw new Error('feed');
     // Decode HTML entities safely
     const decode = s => new DOMParser().parseFromString(s, 'text/html').body.textContent;
-    newsCache.set(card, d.items.map(item => decode(item.title)));
+    if (!d.items.length) {
+      $('ul', card).replaceChildren(el('li', 'muted', 'Nenhuma notícia recente'));
+      newsCache.delete(card);
+      stamp(card);
+      return;
+    }
+    newsCache.set(card, d.items.map(item => ({ title: decode(item.title), link: (item.link || '').trim() })));
     stamp(card);
     renderNews(card);
   } catch (err) { stampError(card); }
@@ -386,7 +398,6 @@ const newsCards = [...document.querySelectorAll('.news')];
 every(1, updateClock);
 every(600, fetchWeather);
 every(300, fetchTraffic);
-every(300, fetchMetroStatus);
 every(900, () => newsCards.forEach(fetchNews));
 MetroSP.start();
 addEventListener('resize', () => newsCards.forEach(renderNews));

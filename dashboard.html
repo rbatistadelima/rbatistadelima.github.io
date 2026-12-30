@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Painel</title>
+<style>
+  :root { --bg:#0f0f1a; --card:#1a1a2e; --muted:#6c7293; --accent:#8ab4f8; --text:#e6e9f5;
+          --fs: clamp(10px, min(1.6vh, 1.05vw), 24px); }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(--text);
+               font: var(--fs)/1.3 system-ui, sans-serif; }
+  body.idle, body.idle * { cursor: none !important; }
+
+  /* One screen, no scrolling. Burn-in shift uses left/top (not transform) so fixed tooltips still work */
+  #dash { position: relative; height: 100vh; height: 100dvh; padding: 1.2vh; gap: 1.2vh; display: grid;
+          grid-template-columns: repeat(4, minmax(0,1fr)) minmax(0,1.35fr);
+          grid-template-rows: auto minmax(0,1fr) minmax(0,1.5fr);
+          grid-template-areas: "head head head head metro"
+                               "wx   wx   traf tren metro"
+                               "n1   n2   n3   n4   metro"; }
+  .card { background: var(--card); border-radius: .8em; padding: .8em 1em; overflow: hidden;
+          display: flex; flex-direction: column; min-height: 0; }
+  .card h2 { color: var(--accent); font-size: 1em; margin-bottom: .5em; }
+  .stamp { margin-top: auto; padding-top: .3em; color: var(--muted); font-size: .75em; }
+  .muted { color: var(--muted); }
+
+  header { grid-area: head; display: flex; align-items: baseline; gap: 1.5em; padding: 0 .5em; }
+  #clock { font-size: 5em; font-weight: 300; line-height: 1; font-variant-numeric: tabular-nums; }
+  #date { font-size: 1.5em; color: var(--muted); }
+
+  #weather { grid-area: wx; }
+  #traffic { grid-area: traf; }
+  #trensurb { grid-area: tren; }
+  .now { display: flex; align-items: center; gap: .6em; }
+  .now b { font-size: 3em; font-weight: 300; }
+  .hours { display: flex; justify-content: space-between; margin-top: .5em; text-align: center; }
+  .dot { display: inline-block; width: 1em; height: 1em; border-radius: 50%; margin-right: .5em; background: var(--muted); }
+  .dot.normal { background: #34c759; } .dot.partial { background: #ff9f0a; } .dot.stopped { background: #ff453a; }
+
+  .news ul { list-style: none; flex: 1; min-height: 0; overflow: hidden; }
+  .news li { padding: .45em 0; border-top: 1px solid #ffffff12; }
+
+  /* ===== Metro SP widget: every rule is scoped under .metro-sp ===== */
+  .metro-sp { grid-area: metro; }
+  .metro-sp ol { list-style: none; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .metro-sp .msp-line { flex: 1 1 0; min-height: 0; display: flex; align-items: center; gap: .6em;
+                        border-top: 1px solid #ffffff12; cursor: help; }
+  .metro-sp .msp-num { flex: none; width: 2em; height: 2em; border-radius: 50%; display: grid; place-items: center;
+                       font-weight: 700; color: #fff; text-shadow: 0 0 3px #000; background: #555; }
+  .metro-sp .msp-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .metro-sp .msp-status { font-size: .85em; text-align: right; max-width: 48%; line-height: 1.15; }
+  .metro-sp .msp-led { flex: none; width: .7em; height: .7em; border-radius: 50%; background: var(--muted); }
+  .metro-sp .msp-tip { position: fixed; z-index: 9999; max-width: 24em; padding: .7em .9em; white-space: pre-line;
+                       background: #05050c; border: 1px solid var(--accent); border-radius: .5em; pointer-events: none; }
+  .metro-sp .msp-tip[hidden] { display: none; }
+
+  @media (orientation: portrait) {
+    :root { --fs: clamp(9px, min(1.15vh, 1.9vw), 24px); }
+    #dash { grid-template-columns: repeat(2, minmax(0,1fr));
+            grid-template-rows: auto minmax(0,1fr) minmax(0,.65fr) repeat(4, minmax(0,1fr));
+            grid-template-areas: "head head" "wx wx" "traf tren" "metro n1" "metro n2" "metro n3" "metro n4"; }
+  }
+</style>
+</head>
+<body>
+<main id="dash">
+  <header><div id="clock">--:--</div><div id="date"></div></header>
+
+  <section class="card" id="weather"><h2>Clima · Porto Alegre</h2><div class="body muted">Carregando…</div><div class="stamp"></div></section>
+  <section class="card" id="traffic"><h2>Trânsito</h2><div class="body muted">Configure a chave TomTom</div><div class="stamp"></div></section>
+  <section class="card" id="trensurb"><h2>Trensurb</h2><div class="body"><span class="dot"></span>Carregando…</div><div class="stamp"></div></section>
+
+  <section class="card metro-sp" id="metro">
+    <h2>Metrô de São Paulo</h2>
+    <ol></ol>
+    <div class="stamp">Carregando…</div>
+    <div class="msp-tip" hidden></div>
+  </section>
+
+  <section class="card news" style="grid-area:n1" data-feed="https://feeds.bbci.co.uk/news/world/rss.xml"><h2>Mundo</h2><ul></ul><div class="stamp"></div></section>
+  <section class="card news" style="grid-area:n2" data-feed="https://g1.globo.com/dynamo/rss2.xml"><h2>Brasil</h2><ul></ul><div class="stamp"></div></section>
+  <section class="card news" style="grid-area:n3" data-feed="https://www.theguardian.com/environment/climate-crisis/rss"><h2>Natureza</h2><ul></ul><div class="stamp"></div></section>
+  <section class="card news" style="grid-area:n4" data-feed="https://g1.globo.com/dynamo/tecnologia/rss2.xml"><h2>Games e Tecnologia</h2><ul></ul><div class="stamp"></div></section>
+</main>
+
+<script>
+const CONFIG = {
+  tomtomKey: '',          // TomTom free developer key
+  trensurbUrl: 'https://www.gov.br/trensurb/pt-br', // page that publishes the live status
+  rssProxy: 'https://api.rss2json.com/v1/api.json?rss_url=',
+  lat: -30.0346,
+  lon: -51.2177
+};
+
+/* ---------- helpers ---------- */
+const $ = (sel, root = document) => root.querySelector(sel);
+
+// Create an element with text only (external strings never become HTML)
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text != null) node.textContent = text;
+  return node;
+}
+
+async function get(url, ms = 8000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms);
+  try {
+    const res = await fetch(url, { signal: ctrl.signal });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    return await res.text();
+  } finally { clearTimeout(timer); }
+}
+const getJSON = async url => JSON.parse(await get(url));
+
+const hhmm = date => date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+const stamp = (card, text) => { $('.stamp', card).textContent = text || 'Atualizado às ' + hhmm(new Date()); };
+const stampError = card => stamp(card, 'Falha às ' + hhmm(new Date()));
+
+// Run now, then repeat
+const every = (seconds, fn) => { fn(); setInterval(fn, seconds * 1000); };
+
+/* ---------- CORS relay through public proxies (no backend) ---------- */
+const PUBLIC_PROXIES = [
+  url => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(url),
+  url => 'https://corsproxy.io/?url=' + encodeURIComponent(url),
+  url => 'https://api.codetabs.com/v1/proxy/?quest=' + encodeURIComponent(url)
+];
+// First proxy whose answer passes "parse" wins; block pages must make parse throw
+const viaProxy = (url, parse) =>
+  Promise.any(PUBLIC_PROXIES.map(proxy => get(proxy(url), 8000).then(parse)));
+
+/* ---------- clock ---------- */
+function updateClock() {
+  const now = new Date();
+  const day = now.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' });
+  const week = now.toLocaleDateString('pt-BR', { weekday: 'long' });
+  $('#clock').textContent = hhmm(now);
+  $('#date').textContent = day + ' · ' + week.charAt(0).toUpperCase() + week.slice(1);
+}
+
+/* ---------- weather (Open-Meteo) ---------- */
+function describeWeather(code) {
+  if (code === 0) return ['☀️', 'Céu limpo'];
+  if (code <= 2) return ['🌤️', 'Parcialmente nublado'];
+  if (code === 3) return ['☁️', 'Nublado'];
+  if (code <= 48) return ['🌫️', 'Neblina'];
+  if (code <= 57) return ['🌦️', 'Garoa'];
+  if (code <= 67) return ['🌧️', 'Chuva'];
+  if (code <= 77) return ['❄️', 'Neve'];
+  if (code <= 82) return ['🌧️', 'Pancadas de chuva'];
+  if (code <= 86) return ['❄️', 'Pancadas de neve'];
+  return ['⛈️', 'Tempestade'];
+}
+
+async function fetchWeather() {
+  const card = $('#weather');
+  try {
+    const d = await getJSON('https://api.open-meteo.com/v1/forecast?latitude=' + CONFIG.lat +
+      '&longitude=' + CONFIG.lon + '&current=temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code' +
+      '&hourly=temperature_2m,weather_code&forecast_hours=7&timezone=America%2FSao_Paulo');
+    const [icon, label] = describeWeather(d.current.weather_code);
+    const now = el('div', 'now');
+    const info = el('div');
+    info.append(el('div', '', label), el('div', 'muted',
+      'Umidade ' + d.current.relative_humidity_2m + '% · Vento ' + Math.round(d.current.wind_speed_10m) + ' km/h'));
+    now.append(el('b', '', icon + ' ' + Math.round(d.current.temperature_2m) + '°'), info);
+
+    const hours = el('div', 'hours');
+    d.hourly.time.slice(1, 7).forEach((time, i) => {
+      const col = el('div');
+      col.append(el('div', 'muted', time.slice(11, 13) + 'h'),
+        el('div', '', describeWeather(d.hourly.weather_code[i + 1])[0]),
+        el('div', '', Math.round(d.hourly.temperature_2m[i + 1]) + '°'));
+      hours.append(col);
+    });
+    const body = $('.body', card);
+    body.className = 'body';
+    body.replaceChildren(now, hours);
+    stamp(card);
+  } catch (err) { stampError(card); }
+}
+
+/* ---------- traffic (TomTom, needs key) ---------- */
+async function fetchTraffic() {
+  if (!CONFIG.tomtomKey) return;
+  const card = $('#traffic');
+  try {
+    const fields = encodeURIComponent('{incidents{properties{events{description},from,to}}}');
+    const d = await getJSON('https://api.tomtom.com/traffic/services/5/incidentDetails?key=' + CONFIG.tomtomKey +
+      '&bbox=-51.30,-30.20,-51.05,-29.95&fields=' + fields + '&language=pt-BR&timeValidityFilter=present');
+    const lines = d.incidents.slice(0, 3).map(({ properties: p }) =>
+      el('div', '', (p.events[0]?.description || 'Incidente') + (p.from ? ' – ' + p.from : '')));
+    $('.body', card).className = 'body';
+    $('.body', card).replaceChildren(...(lines.length ? lines : [el('div', '', 'Sem incidentes')]));
+    stamp(card);
+  } catch (err) { stampError(card); }
+}
+
+/* ---------- Trensurb ---------- */
+function detectStatus(html) {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  doc.querySelectorAll('script,style').forEach(n => n.remove());
+  const text = doc.body.textContent.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ');
+  const rules = { normal: /operacao normal/i, partial: /operacao parcial/i, stopped: /(operacao|circulacao) paralisada/i };
+  const hits = Object.keys(rules).filter(key => rules[key].test(text));
+  // Zero or conflicting matches (e.g. old news on the page): do not guess
+  if (hits.length !== 1) throw new Error('no status');
+  return hits[0];
+}
+
+async function fetchMetroStatus() {
+  const card = $('#trensurb');
+  const labels = { normal: 'Operação normal', partial: 'Operação parcial', stopped: 'Paralisada', unknown: 'Sem informação' };
+  let status = 'unknown';
+  try { status = await viaProxy(CONFIG.trensurbUrl, detectStatus); stamp(card); }
+  catch (err) { stampError(card); }
+  $('.body', card).replaceChildren(el('span', 'dot ' + status), labels[status]);
+}
+
+/* ---------- RSS news ---------- */
+const newsCache = new Map();
+
+// Show only the headlines that fit entirely inside the card
+function renderNews(card) {
+  const list = $('ul', card);
+  list.replaceChildren(...(newsCache.get(card) || []).map(title => el('li', '', title)));
+  while (list.children.length > 1 && list.scrollHeight > list.clientHeight) list.lastChild.remove();
+}
+
+async function fetchNews(card) {
+  try {
+    const d = await getJSON(CONFIG.rssProxy + encodeURIComponent(card.dataset.feed));
+    if (d.status !== 'ok') throw new Error('feed');
+    // Decode HTML entities safely
+    const decode = s => new DOMParser().parseFromString(s, 'text/html').body.textContent;
+    newsCache.set(card, d.items.map(item => decode(item.title)));
+    stamp(card);
+    renderNews(card);
+  } catch (err) { stampError(card); }
+}
+
+/* ---------- Metro SP widget ---------- */
+const MetroSP = (() => {
+  const CACHE_KEY = 'metroSpCache.v1';
+  const SOURCE = 'https://www.metro.sp.gov.br/wp-content/themes/metrosp/direto-metro.php';
+
+  const clean = node => (node?.textContent || '').replace(/\s+/g, ' ').trim();
+  // Accept only plain CSS colors from the remote inline styles
+  const color = value => value && CSS.supports('color', value) ? value : '';
+
+  // The tooltip attribute may contain markup: keep its text, one line per block
+  function tooltipText(raw) {
+    const marked = (raw || '').replace(/<br\s*\/?>|<\/(p|div|li|h\d)>/gi, '$&\n');
+    const doc = new DOMParser().parseFromString(marked, 'text/html');
+    doc.querySelectorAll('script,style').forEach(n => n.remove());
+    return doc.body.textContent.split('\n').map(s => s.trim()).filter(Boolean).join('\n');
+  }
+
+  // DOMParser documents are inert: no scripts run and no images load
+  function parse(html) {
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const lines = [...doc.querySelectorAll('ol.direto-metro li.linha, .direto-metro ol li.linha')].map(li => {
+      const num = li.querySelector('.linha-numero');
+      const led = li.querySelector('.linha-situacao-icon');
+      return {
+        number: clean(num),
+        color: color(num?.style.backgroundColor),
+        name: clean(li.querySelector('.linha-nome')),
+        status: clean(li.querySelector('.linha-situacao')),
+        led: color(led?.style.backgroundColor) || color(led?.style.color),
+        info: tooltipText(li.querySelector('.linha-info')?.getAttribute('data-bs-title'))
+      };
+    });
+    // A block page or error page has no lines: treat it as a failure
+    if (!lines.length) throw new Error('no lines');
+    return { lines, updated: clean(doc.querySelector('.direto-metro .data span')) };
+  }
+
+  const root = () => $('#metro');
+
+  function showTip(row, text) {
+    const tip = $('.msp-tip', root());
+    tip.textContent = text;
+    tip.hidden = false;
+    const r = row.getBoundingClientRect();
+    tip.style.left = Math.max(8, r.left - tip.offsetWidth - 8) + 'px';
+    tip.style.top = Math.max(8, Math.min(r.top, innerHeight - tip.offsetHeight - 8)) + 'px';
+  }
+  const hideTip = () => { $('.msp-tip', root()).hidden = true; };
+
+  function render(data) {
+    hideTip();
+    $('ol', root()).replaceChildren(...data.lines.map(line => {
+      const row = el('li', 'msp-line');
+      const num = el('span', 'msp-num', line.number);
+      num.style.background = color(line.color);
+      const led = el('span', 'msp-led');
+      led.style.background = color(line.led);
+      row.append(num, el('span', 'msp-name', line.name), el('span', 'msp-status', line.status), led);
+      if (line.info) {
+        row.tabIndex = 0;
+        row.addEventListener('mouseenter', () => showTip(row, line.info));
+        row.addEventListener('focus', () => showTip(row, line.info));
+        row.addEventListener('mouseleave', hideTip);
+        row.addEventListener('blur', hideTip);
+      }
+      return row;
+    }));
+  }
+
+  function readCache() {
+    try { return JSON.parse(localStorage.getItem(CACHE_KEY)); } catch (err) { return null; }
+  }
+
+  async function update() {
+    try {
+      const data = await viaProxy(SOURCE, parse);
+      data.savedAt = Date.now();
+      render(data);
+      stamp(root(), data.updated ? 'Metrô: ' + data.updated : null);
+      try { localStorage.setItem(CACHE_KEY, JSON.stringify(data)); } catch (err) { /* storage full or blocked */ }
+    } catch (err) {
+      const cached = readCache();
+      // Make stale data obvious on an always-on screen
+      stamp(root(), cached ? 'Sem conexão · dados de ' + new Date(cached.savedAt).toLocaleString('pt-BR')
+                           : 'Indisponível no momento');
+    }
+  }
+
+  function start() {
+    const cached = readCache();
+    if (cached?.lines) { render(cached); stamp(root(), 'Dados salvos · atualizando…'); }
+    every(75, update);
+  }
+
+  return { start };
+})();
+
+/* ---------- kiosk: hide cursor and prevent burn-in ---------- */
+let idleTimer;
+function wakeCursor() {
+  document.body.classList.remove('idle');
+  clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => document.body.classList.add('idle'), 3000);
+}
+
+let shiftStep = 0;
+function shiftScreen() {
+  const [x, y] = [[0, 0], [3, 0], [3, 3], [0, 3]][shiftStep++ % 4];
+  $('#dash').style.left = x + 'px';
+  $('#dash').style.top = y + 'px';
+}
+
+/* ---------- start ---------- */
+const newsCards = [...document.querySelectorAll('.news')];
+every(1, updateClock);
+every(600, fetchWeather);
+every(300, fetchTraffic);
+every(300, fetchMetroStatus);
+every(900, () => newsCards.forEach(fetchNews));
+MetroSP.start();
+addEventListener('resize', () => newsCards.forEach(renderNews));
+addEventListener('mousemove', wakeCursor);
+wakeCursor();
+setInterval(shiftScreen, 180000);
+</script>
+</body>
+</html>

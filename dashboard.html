@@ -106,11 +106,11 @@ function el(tag, className, text) {
   return node;
 }
 
-async function get(url, ms = 8000) {
+async function get(url, ms = 8000, headers = {}) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), ms);
   try {
-    const res = await fetch(url, { signal: ctrl.signal });
+    const res = await fetch(url, { signal: ctrl.signal, headers });
     if (!res.ok) throw new Error('HTTP ' + res.status);
     return await res.text();
   } finally { clearTimeout(timer); }
@@ -130,9 +130,15 @@ const PUBLIC_PROXIES = [
   url => 'https://corsproxy.io/?url=' + encodeURIComponent(url),
   url => 'https://api.codetabs.com/v1/proxy/?quest=' + encodeURIComponent(url)
 ];
-// First proxy whose answer passes "parse" wins; block pages must make parse throw
-const viaProxy = (url, parse) =>
-  Promise.any(PUBLIC_PROXIES.map(proxy => get(proxy(url), 8000).then(parse)));
+// Jina Reader renders the page on its own servers (keyless limit: 20 requests/min per IP)
+const viaCrawler = (url, parse) => get('https://r.jina.ai/' + url, 30000,
+  { 'X-Respond-With': 'html', 'X-No-Cache': 'true' }).then(parse);
+
+// Crawler first, then race the plain proxies; block pages must make parse throw
+const viaProxy = (url, parse) => viaCrawler(url, parse).catch(err => {
+  console.warn('Crawler failed for ' + url, err);
+  return Promise.any(PUBLIC_PROXIES.map(proxy => get(proxy(url), 8000).then(parse)));
+});
 
 /* ---------- clock ---------- */
 function updateClock() {

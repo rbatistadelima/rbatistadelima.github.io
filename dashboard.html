@@ -44,6 +44,8 @@
   /* ===== Metro SP widget: every rule is scoped under .metro-sp ===== */
   .metro-sp { grid-area: metro; }
   .metro-sp ol { list-style: none; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .metro-sp ol[hidden] { display: none; }
+  .metro-sp iframe { flex: 1; min-height: 0; width: 100%; border: 0; border-radius: .5em; background: #fff; }
   .metro-sp .msp-line { flex: 1 1 0; min-height: 0; display: flex; align-items: center; gap: .6em;
                         border-top: 1px solid #ffffff12; cursor: help; }
   .metro-sp .msp-num { flex: none; width: 2em; height: 2em; border-radius: 50%; display: grid; place-items: center;
@@ -291,8 +293,23 @@ const MetroSP = (() => {
   }
   const hideTip = () => { $('.msp-tip', root()).hidden = true; };
 
+  // Last resort: show the official page in a frame (not subject to CORS).
+  // The site can still refuse framing, and the page cannot detect that.
+  function showFrame() {
+    let frame = $('iframe', root());
+    if (!frame) {
+      frame = el('iframe');
+      frame.title = 'Direto do Metrô';
+      $('ol', root()).hidden = true;
+      $('ol', root()).after(frame);
+    }
+    frame.src = SOURCE + '?t=' + Date.now(); // reload on every cycle
+  }
+
   function render(data) {
     hideTip();
+    $('iframe', root())?.remove();
+    $('ol', root()).hidden = false;
     $('ol', root()).replaceChildren(...data.lines.map(line => {
       const row = el('li', 'msp-line');
       const num = el('span', 'msp-num', line.number);
@@ -324,15 +341,19 @@ const MetroSP = (() => {
       try { localStorage.setItem(CACHE_KEY, JSON.stringify(data)); } catch (err) { /* storage full or blocked */ }
     } catch (err) {
       const cached = readCache();
-      // Make stale data obvious on an always-on screen
-      stamp(root(), cached ? 'Sem conexão · dados de ' + new Date(cached.savedAt).toLocaleString('pt-BR')
-                           : 'Indisponível no momento');
+      // Recent cache beats the frame; anything older than 10 min is not worth showing
+      if (cached && Date.now() - cached.savedAt < 10 * 60000) {
+        stamp(root(), 'Sem conexão · dados de ' + hhmm(new Date(cached.savedAt)));
+      } else {
+        showFrame();
+        stamp(root(), 'Página oficial do Metrô · ' + hhmm(new Date()));
+      }
     }
   }
 
   function start() {
     const cached = readCache();
-    if (cached?.lines) { render(cached); stamp(root(), 'Dados salvos · atualizando…'); }
+    if (cached?.lines && Date.now() - cached.savedAt < 10 * 60000) { render(cached); stamp(root(), 'Dados salvos · atualizando…'); }
     every(75, update);
   }
 
